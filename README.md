@@ -18,6 +18,7 @@
 - **Клиент:** Orval — генерация TypeScript SDK и типов из OpenAPI.
 - **Тесты:** xUnit, `WebApplicationFactory`, coverlet; Vitest + React Testing Library на фронтенде.
 - **Инфраструктура:** Docker, GitHub Actions.
+- **Окружение:** mise — версии .NET/Node и задачи (`mise run check`, `mise run dev:backend`, `mise run dev:frontend`).
 
 ## Сценарий
 
@@ -163,9 +164,26 @@
 ```bash
 git clone https://github.com/aleha84/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
+mise install
+mise run install
 ```
 
-Локальный запуск после реализации каркаса:
+Локальный запуск:
+
+```bash
+mise run dev:backend
+mise run dev:frontend
+```
+
+Backend — `http://localhost:5000`, frontend — `http://localhost:5173`. Vite проксирует `/api` и `/health` на backend.
+
+Проверки:
+
+```bash
+mise run check
+```
+
+Альтернатива без mise:
 
 ```bash
 dotnet run --project src/CallCalendar.Api

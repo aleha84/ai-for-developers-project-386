@@ -1,0 +1,40 @@
+[tools]
+dotnet = "10.0.404"
+node = "26.14.0"
+
+[tasks.install]
+description = "Install npm dependencies"
+run = [
+  "npm --prefix contract ci",
+  "npm --prefix frontend ci",
+]
+
+[tasks."dev:backend"]
+description = "Run the API on http://localhost:5000"
+run = "dotnet run --project src/CallCalendar.Api"
+
+[tasks."dev:frontend"]
+description = "Run the Vite dev server on http://localhost:5173"
+run = "npm --prefix frontend run dev"
+
+[tasks.build]
+description = "Build backend and frontend"
+run = [
+  "dotnet build CallCalendar.slnx --nologo",
+  "npm --prefix frontend run build",
+]
+
+[tasks.check]
+description = "Run all project checks: contract, backend, frontend"
+run = [
+  "npm --prefix contract ci",
+  "npm --prefix contract run build",
+  "npm --prefix frontend ci",
+  "npm --prefix frontend run api:generate",
+  "git diff --exit-code -- contract/openapi frontend/src/api/generated",
+  "dotnet build CallCalendar.slnx --nologo",
+  "dotnet format CallCalendar.slnx --verify-no-changes --no-restore",
+  "dotnet test CallCalendar.slnx --no-build --nologo",
+  "npm --prefix frontend run lint",
+  "npm --prefix frontend run build",
+]
