@@ -20,7 +20,7 @@ run = "dotnet run --project src/CallCalendar.Api"
 
 [tasks."dev:frontend"]
 description = "Run the Vite dev server on http://localhost:5173"
-run = "npm --prefix frontend run dev"
+run = "npm --prefix frontend run dev -- --port 5173 --strictPort"
 
 [tasks.build]
 description = "Build backend and frontend"

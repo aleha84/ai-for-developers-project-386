@@ -10,6 +10,7 @@
 - `mise run check` — полный гейт и эквивалент CI. Запускать перед завершением работы.
 - `mise run build` — собрать backend и frontend.
 - `mise run dev:backend` / `mise run dev:frontend` — dev-серверы на `http://localhost:5000` и `http://localhost:5173`.
+- Windows: `start-dev.cmd` — поднять оба dev-сервера и открыть браузер.
 - `mise run install` — `npm ci` для `contract/` и `frontend/`.
 - `mise run hooks:install` — установить git-хуки hk после клонирования.
 - Один backend-тест: `mise exec -- dotnet test tests/CallCalendar.Api.Tests/CallCalendar.Api.Tests.csproj --filter FullyQualifiedName~HealthSmokeTests`.

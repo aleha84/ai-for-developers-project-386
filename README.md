@@ -178,6 +178,8 @@ mise run dev:frontend
 
 Backend — `http://localhost:5000`, frontend — `http://localhost:5173`. Vite проксирует `/api` и `/health` на backend.
 
+Windows: двойной клик по `start-dev.cmd` — поднимет оба сервера в отдельных окнах и откроет браузер.
+
 Проверки:
 
 ```bash
