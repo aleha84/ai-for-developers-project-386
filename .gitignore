@@ -1,0 +1,18 @@
+# .NET
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# TypeSpec
+tsp-output/
+
+# IDE
+.idea/
+.vscode/
