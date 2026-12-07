@@ -1,0 +1,25 @@
+amends "hk:/Config.pkl"
+
+steps {
+  ["dotnet-format"] {
+    glob = List("**/*.cs")
+    check = "dotnet format CallCalendar.slnx --verify-no-changes --include {{files}}"
+    fix = "dotnet format CallCalendar.slnx --include {{files}}"
+  }
+  ["oxlint"] {
+    glob = List("frontend/**/*.ts", "frontend/**/*.tsx")
+    exclude = List("frontend/src/api/generated/**")
+    check = "npm --prefix frontend exec -- oxlint {{files}}"
+    fix = "npm --prefix frontend exec -- oxlint --fix {{files}}"
+  }
+}
+
+hooks {
+  ["pre-push"] {
+    steps {
+      ["check"] {
+        check = "mise run check"
+      }
+    }
+  }
+}

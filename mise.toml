@@ -1,5 +1,6 @@
 [tools]
 dotnet = "10.0.404"
+hk = "2.15.0"
 node = "26.14.0"
 
 [tasks.install]
@@ -8,6 +9,10 @@ run = [
   "npm --prefix contract ci",
   "npm --prefix frontend ci",
 ]
+
+[tasks."hooks:install"]
+description = "Install hk git hooks"
+run = "hk install --mise"
 
 [tasks."dev:backend"]
 description = "Run the API on http://localhost:5000"
@@ -30,6 +35,7 @@ run = [
   "npm --prefix contract ci",
   "npm --prefix contract run build",
   "npm --prefix frontend ci",
+  "hk validate",
   "npm --prefix frontend run api:generate",
   "git diff --exit-code -- contract/openapi frontend/src/api/generated",
   "dotnet build CallCalendar.slnx --nologo",
