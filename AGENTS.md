@@ -1,0 +1,69 @@
+# AGENTS.md
+
+## Проект
+
+Сервис бронирования звонков: .NET 10 minimal API + React/Vite/TS. Контракт-first: TypeSpec → OpenAPI → Orval. Полный продуктовый сценарий и правила — в `README.md`.
+
+## Команды
+
+- `mise install` — поставить зафиксированные .NET 10.0.404 и Node 26.14.0.
+- `mise run check` — полный гейт и эквивалент CI. Запускать перед завершением работы.
+- `mise run build` — собрать backend и frontend.
+- `mise run dev:backend` / `mise run dev:frontend` — dev-серверы на `http://localhost:5000` и `http://localhost:5173`.
+- `mise run install` — `npm ci` для `contract/` и `frontend/`.
+- Один backend-тест: `mise exec -- dotnet test tests/CallCalendar.Api.Tests/CallCalendar.Api.Tests.csproj --filter FullyQualifiedName~HealthSmokeTests`.
+- Контракт: `npm --prefix contract run build`; SDK: `npm --prefix frontend run api:generate`.
+- Frontend: `npm --prefix frontend run lint`; `npm --prefix frontend run build` включает `tsc -b` и `vite build`.
+
+Используется только npm; lock-файлы — `package-lock.json`. Тестового раннера у фронтенда пока нет, `npm test` не существует.
+
+## Устройство
+
+- `contract/` — TypeSpec-источник. `contract/openapi/openapi.yaml` генерируется и коммитится.
+- `src/CallCalendar.Api/` — один web-проект, `RootNamespace=CallCalendar`; слои — папки и неймспейсы:
+  - `Api/` — эндпоинты, DTO, ProblemDetails, middleware. Добавлять `Map*Endpoints`-extension-классы, `Program.cs` держать композиционным корнем.
+  - `Bll/` — бизнес-логика, валидация, `Result<T>`. Не должен знать про HTTP.
+  - `Dal/` — потокобезопасные in-memory репозитории и модели. Без бизнес-правил.
+- Регистрация DI: `AddBll()` вызывает `AddDal()`; новые сервисы регистрировать там.
+- `tests/CallCalendar.Api.Tests/` — xUnit + `WebApplicationFactory`. `public partial class Program` нужен для тестов, не удалять.
+- `frontend/` — React/Vite/TS. `src/api/generated/` — вывод Orval, коммитится. Vite проксирует `/api` и `/health` на `http://localhost:5000`.
+
+## Контракт-first
+
+1. Меняешь `contract/main.tsp`.
+2. `npm --prefix contract run build`.
+3. `npm --prefix frontend run api:generate`.
+4. Коммитишь `contract/openapi/openapi.yaml` и `frontend/src/api/generated/**`.
+
+`contract/openapi/openapi.yaml` и `frontend/src/api/generated/**` руками не редактировать. CI проверяет `git diff --exit-code` на этих путях.
+
+TypeSpec 1.18: версия API задаётся через `@info(#{ version: "..." })`; `@service` принимает только `title`.
+
+## Гейты качества
+
+- `Directory.Build.props` включает анализаторы, `EnforceCodeStyleInBuild` и `TreatWarningsAsErrors`. Предупреждения исправлять, а не подавлять без причины.
+- `dotnet format --verify-no-changes` входит в `check`.
+- Frontend линтуется Oxlint (дефолт шаблона Vite), не ESLint.
+- `mise run check` — единственный источник истины; `.github/workflows/ci.yml` вызывает именно его.
+- Добавляешь инструмент — обнови `mise.toml` и `mise.lock` (`mise lock --platform linux-x64,windows-x64`).
+- Покрытие backend 60% / BLL 80% — цель этапа фич, сейчас гейт не включён.
+
+## Продуктовые инварианты
+
+- Нет БД и EF; хранилище in-memory, состояние сбрасывается при перезапуске.
+- Нет авторизации и аккаунтов; `/admin` открыт, владелец — роль.
+- Окно записи: сегодня + 13 дней, Europe/Moscow; по умолчанию пн–пт 10:00–18:00; шаг 15 минут; длительности 15/30/45/60/90.
+- Пересечения запрещены, встык — можно; проверка слота и создание записи атомарны.
+- Клиент присылает только `typeId`, `start`, имя и email. Длительность, конец и статус вычисляет сервер.
+- Ожидаемые ошибки — значения `Result<T>`, не исключения. Ошибки — RFC 9457 Problem Details (`application/problem+json`); middleware только для неожиданных `500`.
+- Успех — сырые DTO без обёртки.
+- Публичный список скрывает email; админка показывает. Удаление типа удаляет будущие записи и сохраняет прошедшие со снимком; смена длительности не меняет существующие записи.
+- Отмены и переноса записей нет.
+- Docker отложен; локально Docker/WSL2 недоступен. Не добавлять Docker в локальные проверки, образ будет валидироваться в CI.
+
+## Правила репозитория
+
+- Не коммитить и не пушить без явной команды владельца.
+- Conventional Commits (`feat:`, `fix:`, `chore:`, `ci:` и т.д.).
+- Не изменять и не переименовывать `.github/workflows/hexlet-check.yml` и репозиторий.
+- Не коммитить локальные материалы курса `input.txt` и `Каркас приложения.md`.

@@ -1,6 +1,5 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "instructions": [".opencode/working-agreement.md"],
   "compaction": {
     "auto": true,
     "keep": { "tokens": 20000 }
