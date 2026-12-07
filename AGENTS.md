@@ -11,6 +11,7 @@
 - `mise run build` — собрать backend и frontend.
 - `mise run dev:backend` / `mise run dev:frontend` — dev-серверы на `http://localhost:5000` и `http://localhost:5173`.
 - `mise run install` — `npm ci` для `contract/` и `frontend/`.
+- `mise run hooks:install` — установить git-хуки hk после клонирования.
 - Один backend-тест: `mise exec -- dotnet test tests/CallCalendar.Api.Tests/CallCalendar.Api.Tests.csproj --filter FullyQualifiedName~HealthSmokeTests`.
 - Контракт: `npm --prefix contract run build`; SDK: `npm --prefix frontend run api:generate`.
 - Frontend: `npm --prefix frontend run lint`; `npm --prefix frontend run build` включает `tsc -b` и `vite build`.
@@ -39,14 +40,25 @@
 
 TypeSpec 1.18: версия API задаётся через `@info(#{ version: "..." })`; `@service` принимает только `title`.
 
+C# emitter отклонён: генерирует контроллеры и exception-based helpers, не ложится на minimal API/BLL/DAL. Решение и детали spike — `docs/decisions/0001-csharp-emitter.md`. Серверные DTO и эндпоинты пишем вручную.
+
 ## Гейты качества
 
 - `Directory.Build.props` включает анализаторы, `EnforceCodeStyleInBuild` и `TreatWarningsAsErrors`. Предупреждения исправлять, а не подавлять без причины.
 - `dotnet format --verify-no-changes` входит в `check`.
+- Контрактные тесты (`OpenApiContractTests`) валидируют ответы по `contract/openapi/openapi.yaml`; добавлять кейс на каждый новый эндпоинт.
 - Frontend линтуется Oxlint (дефолт шаблона Vite), не ESLint.
 - `mise run check` — единственный источник истины; `.github/workflows/ci.yml` вызывает именно его.
 - Добавляешь инструмент — обнови `mise.toml` и `mise.lock` (`mise lock --platform linux-x64,windows-x64`).
 - Покрытие backend 60% / BLL 80% — цель этапа фич, сейчас гейт не включён.
+
+## Git-хуки
+
+- `hk.pkl` — конфиг; `hk` установлен через mise.
+- `pre-commit`: `dotnet format` и `oxlint` по staged-файлам, с автофиксом и стейджингом.
+- `pre-push`: полный `mise run check`.
+- После клонирования: `mise run hooks:install`.
+- Обход при необходимости: `HK=0 git commit` или `git commit --no-verify`.
 
 ## Продуктовые инварианты
 
