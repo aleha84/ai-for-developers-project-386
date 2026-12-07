@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace CallCalendar.Api.Tests;
@@ -14,7 +15,7 @@ public sealed class HealthSmokeTests : IClassFixture<WebApplicationFactory<Progr
     }
 
     [Fact]
-    public async Task GetHealth_ReturnsOkWithStatus()
+    public async Task GetHealthReturnsOkWithStatus()
     {
         using var response = await _client.GetAsync("/health");
 
