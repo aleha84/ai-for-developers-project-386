@@ -43,5 +43,6 @@ run = [
   "dotnet format CallCalendar.slnx --verify-no-changes --no-restore",
   "dotnet test CallCalendar.slnx --no-build --nologo",
   "npm --prefix frontend run lint",
+  "npm --prefix frontend run test",
   "npm --prefix frontend run build",
 ]

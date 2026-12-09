@@ -15,9 +15,9 @@
 - `mise run hooks:install` — установить git-хуки hk после клонирования.
 - Один backend-тест: `mise exec -- dotnet test tests/CallCalendar.Api.Tests/CallCalendar.Api.Tests.csproj --filter FullyQualifiedName~HealthSmokeTests`.
 - Контракт: `npm --prefix contract run build`; SDK: `npm --prefix frontend run api:generate`.
-- Frontend: `npm --prefix frontend run lint`; `npm --prefix frontend run build` включает `tsc -b` и `vite build`.
+- Frontend: `npm --prefix frontend run lint`; `npm --prefix frontend run test`; `npm --prefix frontend run build` включает `tsc -b` и `vite build`.
 
-Используется только npm; lock-файлы — `package-lock.json`. Тестового раннера у фронтенда пока нет, `npm test` не существует.
+Используется только npm; lock-файлы — `package-lock.json`. Frontend-тесты — Vitest + React Testing Library, входят в `mise run check`.
 
 ## Устройство
 
@@ -49,6 +49,7 @@ C# emitter отклонён: генерирует контроллеры и exce
 - `dotnet format --verify-no-changes` входит в `check`.
 - Контрактные тесты (`OpenApiContractTests`) валидируют ответы по `contract/openapi/openapi.yaml`; добавлять кейс на каждый новый эндпоинт.
 - Frontend линтуется Oxlint (дефолт шаблона Vite), не ESLint.
+- Frontend-тесты — Vitest + React Testing Library; `npm --prefix frontend run test` входит в `check`.
 - `mise run check` — единственный источник истины; `.github/workflows/ci.yml` вызывает именно его.
 - Добавляешь инструмент — обнови `mise.toml` и `mise.lock` (`mise lock --platform linux-x64,windows-x64`).
 - Покрытие backend 60% / BLL 80% — цель этапа фич, сейчас гейт не включён.
