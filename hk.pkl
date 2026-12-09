@@ -3,8 +3,8 @@ amends "hk:/Config.pkl"
 steps {
   ["dotnet-format"] {
     glob = List("**/*.cs")
-    check = "dotnet format CallCalendar.slnx --verify-no-changes --include {{files}}"
-    fix = "dotnet format CallCalendar.slnx --include {{files}}"
+    check = "dotnet format backend/CallCalendar.slnx --verify-no-changes --include {{files}}"
+    fix = "dotnet format backend/CallCalendar.slnx --include {{files}}"
   }
   ["oxlint"] {
     glob = List("frontend/**/*.ts", "frontend/**/*.tsx")

@@ -189,7 +189,7 @@ mise run check
 Альтернатива без mise:
 
 ```bash
-dotnet run --project src/CallCalendar.Api
+dotnet run --project backend/CallCalendar.Api
 npm ci --prefix frontend
 npm run dev --prefix frontend
 ```

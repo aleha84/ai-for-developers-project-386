@@ -17,7 +17,7 @@ run = "hk install --mise"
 
 [tasks."dev:backend"]
 description = "Run the API on http://localhost:5000"
-run = "dotnet run --project src/CallCalendar.Api"
+run = "dotnet run --project backend/CallCalendar.Api"
 
 [tasks."dev:frontend"]
 description = "Run the Vite dev server on http://localhost:5173"
@@ -26,7 +26,7 @@ run = "npm --prefix frontend run dev -- --port 5173 --strictPort"
 [tasks.build]
 description = "Build backend and frontend"
 run = [
-  "dotnet build CallCalendar.slnx --nologo",
+  "dotnet build backend/CallCalendar.slnx --nologo",
   "npm --prefix frontend run build",
 ]
 
@@ -39,9 +39,9 @@ run = [
   "hk validate",
   "npm --prefix frontend run api:generate",
   "git diff --exit-code -- contract/openapi frontend/src/api/generated",
-  "dotnet build CallCalendar.slnx --nologo",
-  "dotnet format CallCalendar.slnx --verify-no-changes --no-restore",
-  "dotnet test CallCalendar.slnx --no-build --nologo",
+  "dotnet build backend/CallCalendar.slnx --nologo",
+  "dotnet format backend/CallCalendar.slnx --verify-no-changes --no-restore",
+  "dotnet test backend/CallCalendar.slnx --no-build --nologo",
   "npm --prefix frontend run lint",
   "npm --prefix frontend run test",
   "npm --prefix frontend run build",

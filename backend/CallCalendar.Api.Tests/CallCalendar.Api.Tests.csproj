@@ -29,7 +29,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\CallCalendar.Api\CallCalendar.Api.csproj" />
+    <ProjectReference Include="..\CallCalendar.Api\CallCalendar.Api.csproj" />
   </ItemGroup>
 
 </Project>

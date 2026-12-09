@@ -13,7 +13,7 @@
 - Windows: `start-dev.cmd` — поднять оба dev-сервера и открыть браузер.
 - `mise run install` — `npm ci` для `contract/` и `frontend/`.
 - `mise run hooks:install` — установить git-хуки hk после клонирования.
-- Один backend-тест: `mise exec -- dotnet test tests/CallCalendar.Api.Tests/CallCalendar.Api.Tests.csproj --filter FullyQualifiedName~HealthSmokeTests`.
+- Один backend-тест: `mise exec -- dotnet test backend/CallCalendar.Api.Tests/CallCalendar.Api.Tests.csproj --filter FullyQualifiedName~HealthSmokeTests`.
 - Контракт: `npm --prefix contract run build`; SDK: `npm --prefix frontend run api:generate`.
 - Frontend: `npm --prefix frontend run lint`; `npm --prefix frontend run test`; `npm --prefix frontend run build` включает `tsc -b` и `vite build`.
 
@@ -22,12 +22,13 @@
 ## Устройство
 
 - `contract/` — TypeSpec-источник. `contract/openapi/openapi.yaml` генерируется и коммитится.
-- `src/CallCalendar.Api/` — один web-проект, `RootNamespace=CallCalendar`; слои — папки и неймспейсы:
-  - `Api/` — эндпоинты, DTO, ProblemDetails, middleware. Добавлять `Map*Endpoints`-extension-классы, `Program.cs` держать композиционным корнем.
-  - `Bll/` — бизнес-логика, валидация, `Result<T>`. Не должен знать про HTTP.
-  - `Dal/` — потокобезопасные in-memory репозитории и модели. Без бизнес-правил.
+- `backend/` — .NET-решение, приложение и тесты; `CallCalendar.slnx` и `Directory.Build.props` внутри.
+  - `backend/CallCalendar.Api/` — один web-проект, `RootNamespace=CallCalendar`; слои — папки и неймспейсы:
+    - `Api/` — эндпоинты, DTO, ProblemDetails, middleware. Добавлять `Map*Endpoints`-extension-классы, `Program.cs` держать композиционным корнем.
+    - `Bll/` — бизнес-логика, валидация, `Result<T>`. Не должен знать про HTTP.
+    - `Dal/` — потокобезопасные in-memory репозитории и модели. Без бизнес-правил.
+  - `backend/CallCalendar.Api.Tests/` — xUnit + `WebApplicationFactory`. `public partial class Program` нужен для тестов, не удалять.
 - Регистрация DI: `AddBll()` вызывает `AddDal()`; новые сервисы регистрировать там.
-- `tests/CallCalendar.Api.Tests/` — xUnit + `WebApplicationFactory`. `public partial class Program` нужен для тестов, не удалять.
 - `frontend/` — React/Vite/TS. `src/api/generated/` — вывод Orval, коммитится. Vite проксирует `/api` и `/health` на `http://localhost:5000`.
 
 ## Контракт-first
