@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 const backendUrl = 'http://localhost:5000'
 
@@ -11,5 +11,9 @@ export default defineConfig({
       '/api': backendUrl,
       '/health': backendUrl,
     },
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/setupTests.ts',
   },
 })

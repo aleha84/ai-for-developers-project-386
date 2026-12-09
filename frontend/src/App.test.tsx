@@ -1,0 +1,124 @@
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getHealth } from './api/generated/call-calendar'
+import App from './App'
+
+vi.mock('./api/generated/call-calendar', () => ({
+  getHealth: vi.fn(),
+}))
+
+const mockedGetHealth = vi.mocked(getHealth)
+
+const healthResponse = {
+  data: { status: 'ok' },
+  status: 200 as const,
+  headers: new Headers(),
+}
+
+function renderApp(initialPath = '/') {
+  return render(
+    <MemoryRouter initialEntries={[initialPath]}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  mockedGetHealth.mockResolvedValue(healthResponse)
+})
+
+afterEach(() => {
+  vi.clearAllMocks()
+  vi.useRealTimers()
+})
+
+describe('главная страница', () => {
+  it('рассказывает о сервисе и ведёт на страницу записи', async () => {
+    renderApp()
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Календарь звонков' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/без переписки и лишних шагов/i)).toBeInTheDocument()
+
+    const cta = screen.getByRole('link', { name: 'Записаться на звонок' })
+    expect(cta).toHaveAttribute('href', '/booking')
+
+    expect(await screen.findByText('Сервис: доступен')).toBeInTheDocument()
+  })
+
+  it('открывает заглушку записи и возвращает на главную', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(screen.getByRole('link', { name: 'Записаться на звонок' }))
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Запись на звонок' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('🚧 Under construction')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'На главную' }))
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Календарь звонков' }),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('индикатор доступности сервиса', () => {
+  it('показывает, что сервис доступен', async () => {
+    renderApp()
+
+    expect(await screen.findByText('Сервис: доступен')).toBeInTheDocument()
+  })
+
+  it('показывает, что сервис недоступен', async () => {
+    mockedGetHealth.mockRejectedValueOnce(new Error('network'))
+
+    renderApp()
+
+    expect(await screen.findByText('Сервис: недоступен')).toBeInTheDocument()
+  })
+
+  it('не возвращает серое состояние при повторном опросе', async () => {
+    vi.useFakeTimers()
+    mockedGetHealth
+      .mockResolvedValueOnce(healthResponse)
+      .mockRejectedValueOnce(new Error('network'))
+
+    renderApp()
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.getByText('Сервис: доступен')).toBeInTheDocument()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000)
+    })
+
+    expect(screen.getByText('Сервис: недоступен')).toBeInTheDocument()
+    expect(screen.queryByText('Сервис: проверка…')).not.toBeInTheDocument()
+  })
+})
+
+describe('страница 404', () => {
+  it('объясняет, что страницы нет, и ведёт на главную', async () => {
+    const user = userEvent.setup()
+    renderApp('/unknown')
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Страница не найдена' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/К сожалению, тут ничего нет/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'На главную' }))
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Календарь звонков' }),
+    ).toBeInTheDocument()
+  })
+})
