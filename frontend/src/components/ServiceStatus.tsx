@@ -12,7 +12,7 @@ const labels: Record<ServiceState, string> = {
 const POLL_INTERVAL_MS = 30_000
 
 export function ServiceStatus() {
-  const [state, setState] = useState<ServiceState>('checking')
+  const [status, setStatus] = useState<ServiceState>('checking')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -22,11 +22,11 @@ export function ServiceStatus() {
       try {
         const { data } = await getHealth({ signal: controller.signal })
         if (active) {
-          setState(data.status === 'ok' ? 'ok' : 'unavailable')
+          setStatus(data.status === 'ok' ? 'ok' : 'unavailable')
         }
       } catch {
         if (active) {
-          setState('unavailable')
+          setStatus('unavailable')
         }
       }
     }
@@ -43,10 +43,10 @@ export function ServiceStatus() {
     }
   }, [])
 
-  const label = labels[state]
+  const label = labels[status]
 
   return (
-    <span className={`service-status service-status--${state}`} role="status" title={label}>
+    <span className={`service-status service-status--${status}`} role="status" title={label}>
       <span className="service-status__dot" aria-hidden="true" />
       <span className="visually-hidden">{label}</span>
     </span>

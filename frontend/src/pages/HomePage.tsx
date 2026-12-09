@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { ROUTES } from '../routes'
 
 const steps = [
   {
@@ -23,7 +24,7 @@ export function HomePage() {
         <p className="hero__lead">
           Выберите удобное время и запишитесь на встречу — без переписки и лишних шагов.
         </p>
-        <Link className="button" to="/booking">
+        <Link className="button" to={ROUTES.booking}>
           Записаться на звонок
         </Link>
       </section>
