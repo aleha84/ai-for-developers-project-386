@@ -23,6 +23,12 @@ Repository: `aleha84/ai-for-developers-project-386` (https://github.com/aleha84/
   or pass `--body-file <path>` (better for long bodies; create the file under `$env:TEMP` with the write tool).
 - Quote `@me`: `--add-assignee '@me'`. Unquoted, PowerShell treats `@` as splatting and drops the argument.
 - Don't use `&&`; PowerShell 5.1 has no chain operator — separate commands with newlines.
+- **Never round-trip an issue body through a PowerShell variable.** `$body = ... gh api ... --jq .body`, `$body.Replace(...)`, then `gh issue edit --body-file` corrupts the body: PowerShell decodes the child process output with the console code page (Cyrillic turns into mojibake) and newlines collapse into spaces. This already happened: the body of map #1 was mangled this way and had to be rebuilt by hand. Rule: compose the **whole** new body in a file with the write tool (UTF-8, no BOM) and pass it via `gh issue edit <n> --body-file <path>`; do string surgery on a fetched body only in your head, not in PowerShell.
+- To read a body for verification, send the raw output straight to a file through `cmd.exe` and open it with the read tool — no PowerShell string in between:
+
+      cmd /c "mise exec -- gh api repos/<owner>/<repo>/issues/<n> --jq .body > %TEMP%\body.md"
+
+  Use the same route to check a body after editing.
 
 ## Conventions
 
