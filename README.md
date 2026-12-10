@@ -113,7 +113,7 @@
 - `GET/POST /api/admin/meeting-types`, `GET/PUT/DELETE /api/admin/meeting-types/{id}` — CRUD;
 - `DELETE /api/admin/meeting-types/{id}?force=true` — удаление с будущими записями;
 - `GET/PUT /api/admin/availability` — расписание;
-- `GET /api/admin/bookings?scope=upcoming|past` — список владельца;
+- `GET /api/admin/bookings` — все записи владельца; предстоящие, текущие и прошедшие различает клиент по времени;
 - `GET /health` — healthcheck для контейнера.
 
 Успешные ответы — сырые DTO без обёртки: `200` на чтение/изменение, `201` на создание с `Location`, `200` с `{ deletedFutureBookings }` на удаление.
