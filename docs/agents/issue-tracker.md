@@ -4,9 +4,29 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 Repository: `aleha84/ai-for-developers-project-386` (https://github.com/aleha84/ai-for-developers-project-386).
 
+## Running `gh` in this environment
+
+`gh` is installed by mise and is **not on PATH**. Commands below are written as `gh ...`; run them with the prefix:
+
+    mise exec -- gh issue view 12 --json number,title,body,labels,comments
+
+- Bare `gh` fails with `CommandNotFoundException`. Do not probe the binary (`gh --version`, `Get-Command gh`); use the prefix on the first try.
+- No prefix is needed inside `mise run <task>`: tasks already get the mise environment.
+- `gh` is already authenticated (account `aleha84`); `gh auth status` / `gh auth login` are unnecessary.
+- Bash heredoc (`<<'EOF'`) and `$(cat ...)` do not work in PowerShell 5.1. For multi-line bodies use a here-string in the same command:
+
+      $body = @"
+      ...
+      "@
+      mise exec -- gh issue create --title "..." --body $body
+
+  or pass `--body-file <path>` (better for long bodies; create the file under `$env:TEMP` with the write tool).
+- Quote `@me`: `--add-assignee '@me'`. Unquoted, PowerShell treats `@` as splatting and drops the argument.
+- Don't use `&&`; PowerShell 5.1 has no chain operator — separate commands with newlines.
+
 ## Conventions
 
-- **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
+- **Create an issue**: `gh issue create --title "..." --body "..."`. Use `--body-file <path>` or a here-string for multi-line bodies — bash heredoc does not work in PowerShell (see **Running `gh` in this environment**).
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent> ...`, or `gh issue edit <parent> --add-sub-issue <child>` afterwards (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
@@ -48,5 +68,5 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 - **Child ticket**: an issue linked to the map as a GitHub sub-issue (see **Make an issue a sub-issue of a parent**). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
 - **Blocking**: see **Blocking** under Conventions.
 - **Frontier query**: list the map's open sub-issues with no assignee and no open blocker, in map order; the first wins. `gh api --paginate repos/{owner}/{repo}/issues/<map>/sub_issues --jq '.[] | select(.state == "open" and (.assignees | length) == 0 and .issue_dependencies_summary.blocked_by == 0) | "#\(.number) \(.title)"'`. Without sub-issues, read the children from the map's task list instead, and drop any with an assignee or an open issue in its `Blocked by` line.
-- **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
+- **Claim**: `gh issue edit <n> --add-assignee '@me'`, the session's first write.
 - **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.

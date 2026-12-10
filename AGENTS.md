@@ -13,6 +13,7 @@
 - Windows: `start-dev.cmd` — поднять оба dev-сервера и открыть браузер.
 - `mise run install` — `npm ci` для `contract/` и `frontend/`.
 - `mise run hooks:install` — установить git-хуки hk после клонирования.
+- `gh` ставится через mise и отсутствует в PATH: вызывай `mise exec -- gh ...`; голый `gh` даёт `CommandNotFoundException`. Внутри `mise run`-задач префикс не нужен. Не проверяй наличие `gh` отдельными вызовами; нюансы PowerShell (многострочное тело, `@me`) — в `docs/agents/issue-tracker.md`.
 - Один backend-тест: `mise exec -- dotnet test backend/CallCalendar.Api.Tests/CallCalendar.Api.Tests.csproj --filter FullyQualifiedName~HealthSmokeTests`.
 - Контракт: `npm --prefix contract run build`; SDK: `npm --prefix frontend run api:generate`.
 - Frontend: `npm --prefix frontend run lint`; `npm --prefix frontend run test`; `npm --prefix frontend run build` включает `tsc -b` и `vite build`.
