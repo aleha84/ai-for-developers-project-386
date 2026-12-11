@@ -46,6 +46,8 @@ TypeSpec 1.18: версия API задаётся через `@info(#{ version: "
 
 C# emitter отклонён: генерирует контроллеры и exception-based helpers, не ложится на minimal API/BLL/DAL. Решение и детали spike — `docs/adr/0001-csharp-emitter.md`. Серверные DTO и эндпоинты пишем вручную.
 
+Стиль API зафиксирован: minimal API, не контроллеры. Шов `Result<T> → HTTP`, аргументы и триггеры пересмотра — `docs/adr/0015-api-style-minimal-api.md`.
+
 ## Гейты качества
 
 - `Directory.Build.props` включает анализаторы, `EnforceCodeStyleInBuild` и `TreatWarningsAsErrors`. Предупреждения исправлять, а не подавлять без причины.

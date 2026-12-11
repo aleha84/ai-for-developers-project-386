@@ -10,7 +10,7 @@
 
 ## Стек
 
-- **Backend:** .NET 10, minimal API (startupless: top-level `Program.cs`, без `Startup.cs`).
+- **Backend:** .NET 10, minimal API (startupless: top-level `Program.cs`, без `Startup.cs`). Стиль зафиксирован ADR 0015 — `docs/adr/0015-api-style-minimal-api.md`.
 - **Архитектура:** строгое разделение BLL и DAL; BLL не знает про HTTP, DAL не содержит бизнес-правил.
 - **Хранилище:** in-memory, потокобезопасное; БД не требуется, данные сбрасываются при перезапуске.
 - **Контракт:** TypeSpec → OpenAPI 3.x.
