@@ -7,7 +7,8 @@
 ## Команды
 
 - `mise install` — поставить зафиксированные .NET 10.0.404 и Node 26.14.0.
-- `mise run check` — полный гейт и эквивалент CI. Запускать перед завершением работы.
+- `mise run check` — полный локальный гейт: контракт, backend, frontend. Запускать перед завершением работы.
+- `mise run e2e` — браузерный E2E на Playwright; `mise run e2e:install` разово ставит Chromium. В `check` не входит, в CI — отдельный обязательный job.
 - `mise run build` — собрать backend и frontend.
 - `mise run dev:backend` / `mise run dev:frontend` — dev-серверы на `http://localhost:5000` и `http://localhost:5173`.
 - Windows: `start-dev.cmd` — поднять оба dev-сервера и открыть браузер.
@@ -18,7 +19,7 @@
 - Контракт: `npm --prefix contract run build`; SDK: `npm --prefix frontend run api:generate`.
 - Frontend: `npm --prefix frontend run lint`; `npm --prefix frontend run test`; `npm --prefix frontend run build` включает `tsc -b` и `vite build`.
 
-Используется только npm; lock-файлы — `package-lock.json`. Frontend-тесты — Vitest + React Testing Library, входят в `mise run check`.
+Используется только npm; lock-файлы — `package-lock.json`. Frontend-тесты — Vitest + React Testing Library, входят в `mise run check`; E2E — Playwright, отдельная задача `mise run e2e`.
 
 ## Устройство
 
@@ -49,12 +50,13 @@ C# emitter отклонён: генерирует контроллеры и exce
 
 - `Directory.Build.props` включает анализаторы, `EnforceCodeStyleInBuild` и `TreatWarningsAsErrors`. Предупреждения исправлять, а не подавлять без причины.
 - `dotnet format --verify-no-changes` входит в `check`.
-- Контрактные тесты (`OpenApiContractTests`) валидируют ответы по `contract/openapi/openapi.yaml`; добавлять кейс на каждый новый эндпоинт.
+- Контрактные тесты (`OpenApiContractTests`) валидируют ответы по `contract/openapi/openapi.yaml`; добавлять успешный кейс на каждый новый эндпоинт, по одному представителю `400/404/409` на семейство и проверку ProblemDetails. Медиатип брать из контракта.
 - Frontend линтуется Oxlint (дефолт шаблона Vite), не ESLint.
-- Frontend-тесты — Vitest + React Testing Library; `npm --prefix frontend run test` входит в `check`.
-- `mise run check` — единственный источник истины; `.github/workflows/ci.yml` вызывает именно его.
+- Frontend-тесты — Vitest + React Testing Library; сгенерированный клиент мокается через `vi.mock`; `npm --prefix frontend run test` входит в `check`, числового порога покрытия нет.
+- E2E — Playwright, только Chromium, два сценария (гость и владелец); отдельная задача `mise run e2e`, в `check` не входит.
+- `mise run check` — единственный источник истины для статических, контрактных и юнит/интеграционных проверок; CI дополнительно запускает обязательный job `e2e` (`mise run e2e`).
 - Добавляешь инструмент — обнови `mise.toml` и `mise.lock` (`mise lock --platform linux-x64,windows-x64`).
-- Покрытие backend 60% / BLL 80% — цель этапа фич, сейчас гейт не включён.
+- Покрытие backend 60% / BLL 80% проверяется в `mise run check` с первого implementation-среза; `Program.cs` и сгенерированный код исключены.
 
 ## Git-хуки
 
