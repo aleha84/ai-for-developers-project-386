@@ -1,4 +1,6 @@
-namespace CallCalendar.Api;
+using CallCalendar.Api.Models;
+
+namespace CallCalendar.Api.Endpoints;
 
 /// <summary>Health check endpoints.</summary>
 public static class HealthEndpoints

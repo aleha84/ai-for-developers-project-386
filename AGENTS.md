@@ -9,6 +9,7 @@
 - `mise install` — поставить зафиксированные .NET 10.0.404 и Node 26.14.0.
 - `mise run check` — полный локальный гейт: контракт, backend, frontend. Запускать перед завершением работы.
 - `mise run e2e` — браузерный E2E на Playwright; `mise run e2e:install` разово ставит Chromium. В `check` не входит, в CI — отдельный обязательный job.
+- `mise run generate` — одной командой собрать TypeSpec и перегенерировать Orval SDK.
 - `mise run build` — собрать backend и frontend.
 - `mise run dev:backend` / `mise run dev:frontend` — dev-серверы на `http://localhost:5000` и `http://localhost:5173`.
 - Windows: `start-dev.cmd` — поднять оба dev-сервера и открыть браузер.
@@ -16,7 +17,7 @@
 - `mise run hooks:install` — установить git-хуки hk после клонирования.
 - `gh` ставится через mise и отсутствует в PATH: вызывай `mise exec -- gh ...`; голый `gh` даёт `CommandNotFoundException`. Внутри `mise run`-задач префикс не нужен. Не проверяй наличие `gh` отдельными вызовами; нюансы PowerShell (многострочное тело, `@me`) — в `docs/agents/issue-tracker.md`.
 - Один backend-тест: `mise exec -- dotnet test backend/CallCalendar.Api.Tests/CallCalendar.Api.Tests.csproj --filter FullyQualifiedName~HealthSmokeTests`.
-- Контракт: `npm --prefix contract run build`; SDK: `npm --prefix frontend run api:generate`.
+- Контракт и SDK: `mise run generate` (внутри — `npm --prefix contract run build` и `npm --prefix frontend run api:generate`).
 - Frontend: `npm --prefix frontend run lint`; `npm --prefix frontend run test`; `npm --prefix frontend run build` включает `tsc -b` и `vite build`.
 
 Используется только npm; lock-файлы — `package-lock.json`. Frontend-тесты — Vitest + React Testing Library, входят в `mise run check`; E2E — Playwright, отдельная задача `mise run e2e`.
@@ -26,9 +27,10 @@
 - `contract/` — TypeSpec-источник. `contract/openapi/openapi.yaml` генерируется и коммитится.
 - `backend/` — .NET-решение, приложение и тесты; `CallCalendar.slnx` и `Directory.Build.props` внутри.
   - `backend/CallCalendar.Api/` — один web-проект, `RootNamespace=CallCalendar`; слои — папки и неймспейсы:
-    - `Api/` — эндпоинты, DTO, ProblemDetails, middleware. Добавлять `Map*Endpoints`-extension-классы, `Program.cs` держать композиционным корнем.
+    - `Api/` — эндпоинты, DTO, Problem Details, middleware. Добавлять `Map*Endpoints`-extension-классы, `Program.cs` держать композиционным корнем.
     - `Bll/` — бизнес-логика, валидация, `Result<T>`. Не должен знать про HTTP.
     - `Dal/` — потокобезопасные in-memory репозитории и модели. Без бизнес-правил.
+    - Внутри слоя: `Models/` — модели и значения; `Abstractions/` — интерфейсы слоя; `Implementations/` — только классы, реализующие эти интерфейсы. Остальные классы группируются по виду, если таких классов ожидается больше одного (`Endpoints/`, `Mappings/`, `Validators/`, `Problems/`); одиночные — в корне слоя. Неймспейс повторяет папку, например `CallCalendar.Bll.Models`.
   - `backend/CallCalendar.Api.Tests/` — xUnit + `WebApplicationFactory`. `public partial class Program` нужен для тестов, не удалять.
 - Регистрация DI: `AddBll()` вызывает `AddDal()`; новые сервисы регистрировать там.
 - `frontend/` — React/Vite/TS. `src/api/generated/` — вывод Orval, коммитится. Vite проксирует `/api` и `/health` на `http://localhost:5000`.
@@ -36,11 +38,10 @@
 ## Контракт-first
 
 1. Меняешь `contract/main.tsp`.
-2. `npm --prefix contract run build`.
-3. `npm --prefix frontend run api:generate`.
-4. Коммитишь `contract/openapi/openapi.yaml` и `frontend/src/api/generated/**`.
+2. `mise run generate`.
+3. Коммитишь `contract/openapi/openapi.yaml` и `frontend/src/api/generated/**`.
 
-`contract/openapi/openapi.yaml` и `frontend/src/api/generated/**` руками не редактировать. CI проверяет `git diff --exit-code` на этих путях.
+`contract/openapi/openapi.yaml` и `frontend/src/api/generated/**` руками не редактировать. `check` перегенерирует артефакты и запускает `scripts/check-generated.mjs`: он проверяет `git status --porcelain` на этих путях и ловит как изменённые, так и новые untracked-файлы.
 
 TypeSpec 1.18: версия API задаётся через `@info(#{ version: "..." })`; `@service` принимает только `title`.
 
@@ -58,7 +59,7 @@ C# emitter отклонён: генерирует контроллеры и exce
 - E2E — Playwright, только Chromium, два сценария (гость и владелец); отдельная задача `mise run e2e`, в `check` не входит.
 - `mise run check` — единственный источник истины для статических, контрактных и юнит/интеграционных проверок; CI дополнительно запускает обязательный job `e2e` (`mise run e2e`).
 - Добавляешь инструмент — обнови `mise.toml` и `mise.lock` (`mise lock --platform linux-x64,windows-x64`).
-- Покрытие backend 60% / BLL 80% проверяется в `mise run check` с первого implementation-среза; `Program.cs` и сгенерированный код исключены.
+- Покрытие backend 60% / BLL 80% проверяется в `mise run check` двумя прогонами `dotnet test` с coverlet.msbuild; `Program.cs` и сгенерированный код исключены, пустое покрытие (0/0) провалом не считается.
 
 ## Git-хуки
 
@@ -85,6 +86,7 @@ C# emitter отклонён: генерирует контроллеры и exce
 
 - Не коммитить и не пушить без явной команды владельца.
 - Conventional Commits (`feat:`, `fix:`, `chore:`, `ci:` и т.д.).
+- Коммит реализации ссылается на тикет, который закрывает: `feat: запись на свободный слот (#24)`. GitHub превращает номер в ссылку, и по истории видно, какой коммит какую задачу делал.
 - Стандарты кода — `CODING_STANDARDS.md`; читать и соблюдать.
 - Не изменять и не переименовывать `.github/workflows/hexlet-check.yml` и репозиторий.
 - Не коммитить локальные материалы курса `input.txt` и `Каркас приложения.md`.

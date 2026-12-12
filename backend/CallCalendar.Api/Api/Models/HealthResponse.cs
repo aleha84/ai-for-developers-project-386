@@ -1,4 +1,4 @@
-namespace CallCalendar.Api;
+namespace CallCalendar.Api.Models;
 
 /// <summary>Response returned by the health endpoint.</summary>
 /// <param name="Status">Service status.</param>

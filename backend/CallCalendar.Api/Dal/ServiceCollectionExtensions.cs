@@ -1,3 +1,6 @@
+using CallCalendar.Dal.Abstractions;
+using CallCalendar.Dal.Implementations;
+
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CallCalendar.Dal;
@@ -8,6 +11,7 @@ public static class ServiceCollectionExtensions
     /// <summary>Registers data access services.</summary>
     public static IServiceCollection AddDal(this IServiceCollection services)
     {
+        services.AddSingleton<IMeetingTypeRepository, MeetingTypeRepository>();
         return services;
     }
 }

@@ -1,30 +1,126 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+using CallCalendar.Dal.Abstractions;
+using CallCalendar.Dal.Models;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 using NSwag;
 
 namespace CallCalendar.Api.Tests;
 
-public sealed class OpenApiContractTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class OpenApiContractTests
 {
-    private readonly HttpClient _client;
-
-    public OpenApiContractTests(WebApplicationFactory<Program> factory)
-    {
-        _client = factory.CreateClient();
-    }
+    private const string MeetingTypesPath = "/api/meeting-types";
+    private const string AdminMeetingTypesPath = "/api/admin/meeting-types";
 
     [Fact]
     public async Task GetHealthMatchesOpenApiContract()
     {
-        using var response = await _client.GetAsync("/health");
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync("/health");
 
         await AssertMatchesContractAsync("get", "/health", "200", response);
     }
 
-    private static async Task AssertMatchesContractAsync(
+    [Fact]
+    public async Task ListMeetingTypesMatchesOpenApiContract()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
+        repository.TryAdd(new MeetingTypeRecord(
+            Guid.NewGuid(),
+            "Консультация",
+            "Описание",
+            30,
+            true));
+
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync(MeetingTypesPath);
+
+        await AssertMatchesContractAsync("get", MeetingTypesPath, "200", response);
+    }
+
+    [Fact]
+    public async Task CreateMeetingTypeMatchesOpenApiContract()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new { title = "Консультация", durationMinutes = 30 });
+
+        var contractResponse = await AssertMatchesContractAsync(
+            "post",
+            AdminMeetingTypesPath,
+            "201",
+            response);
+
+        Assert.True(contractResponse.Headers.TryGetValue("location", out var locationHeader));
+        Assert.True(Assert.IsType<OpenApiHeader>(locationHeader).IsRequired);
+        Assert.True(response.Headers.Contains("Location"));
+        Assert.Equal(
+            MeetingTypesPath,
+            response.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task CreateMeetingTypeValidationErrorMatchesOpenApiContract()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new { title = "ab", durationMinutes = 20 });
+
+        await AssertMatchesContractAsync("post", AdminMeetingTypesPath, "400", response);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("validation_failed", body.RootElement.GetProperty("code").GetString());
+        AssertMatchesTraceId(body.RootElement.GetProperty("traceId").GetString());
+        Assert.NotEmpty(body.RootElement.GetProperty("errors").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task CreateMeetingTypeDuplicateTitleMatchesOpenApiContract()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var created = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new { title = "Консультация", durationMinutes = 30 });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        using var response = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new { title = "  КОНСУЛЬТАЦИЯ  ", durationMinutes = 60 });
+
+        await AssertMatchesContractAsync("post", AdminMeetingTypesPath, "409", response);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(
+            "meeting_type_title_taken",
+            body.RootElement.GetProperty("code").GetString());
+        AssertMatchesTraceId(body.RootElement.GetProperty("traceId").GetString());
+    }
+
+    private static void AssertMatchesTraceId(string? traceId)
+    {
+        Assert.NotNull(traceId);
+        Assert.Matches(new Regex("^[0-9a-f]{32}$", RegexOptions.CultureInvariant), traceId);
+    }
+
+    private static async Task<OpenApiResponse> AssertMatchesContractAsync(
         string method,
         string path,
         string statusCode,
@@ -41,16 +137,21 @@ public sealed class OpenApiContractTests : IClassFixture<WebApplicationFactory<P
         Assert.Equal(int.Parse(statusCode, CultureInfo.InvariantCulture), (int)response.StatusCode);
 
         var contractResponse = operation.Operation.ActualResponses[statusCode];
-        var schema = contractResponse.Schema;
+        Assert.NotNull(contractResponse.Content);
+        var contractMediaType = Assert.Single(contractResponse.Content);
+        Assert.NotNull(contractMediaType.Value.Schema);
 
-        Assert.NotNull(schema);
-        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(
+            contractMediaType.Key,
+            response.Content.Headers.ContentType?.MediaType);
 
         var json = await response.Content.ReadAsStringAsync();
-        var errors = schema.Validate(json);
+        var errors = contractMediaType.Value.Schema.Validate(json);
 
         Assert.True(
             errors.Count == 0,
             string.Join(Environment.NewLine, errors.Select(error => error.ToString())));
+
+        return contractResponse;
     }
 }

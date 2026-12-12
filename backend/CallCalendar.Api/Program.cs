@@ -1,13 +1,25 @@
-using CallCalendar.Api;
+using CallCalendar.Api.Endpoints;
+using CallCalendar.Api.Problems;
 using CallCalendar.Bll;
+
+using Microsoft.AspNetCore.Routing;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddBll();
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = ProblemEnvelope.Customize;
+});
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
 app.MapHealthEndpoints();
+app.MapMeetingTypeEndpoints();
 
 app.Run();
 
