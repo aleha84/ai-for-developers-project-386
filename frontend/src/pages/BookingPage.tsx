@@ -30,6 +30,7 @@ async function loadCatalogState(): Promise<CatalogState> {
 
 export function BookingPage() {
   const [state, setState] = useState<CatalogState>({ status: 'loading' })
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -43,11 +44,11 @@ export function BookingPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [reloadKey])
 
   const retry = useCallback(() => {
     setState({ status: 'loading' })
-    void loadCatalogState().then(setState)
+    setReloadKey((key) => key + 1)
   }, [])
 
   return (
