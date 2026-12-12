@@ -76,6 +76,11 @@ public sealed class MeetingTypeServiceTests
         Assert.False(result.Success);
         Assert.Equal("validation_failed", result.ErrorCode);
         Assert.Null(result.Exception);
+
+        var message = Assert.IsType<string>(result.Message);
+        Assert.Contains("Название", message, StringComparison.Ordinal);
+        Assert.Contains("Описание", message, StringComparison.Ordinal);
+        Assert.Contains("Длительность", message, StringComparison.Ordinal);
     }
 
     private static ServiceProvider CreateProvider(out IMeetingTypeRepository repository)

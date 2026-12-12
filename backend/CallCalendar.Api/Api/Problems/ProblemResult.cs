@@ -21,7 +21,7 @@ public sealed class ProblemResult(ProblemDetails problem) : IResult
         return new ProblemResult(ProblemEnvelope.Create(
             context,
             "validation_failed",
-            "Проверьте поля запроса.",
+            "Одно или несколько полей заполнены неверно.",
             errors));
     }
 

@@ -3,6 +3,7 @@ using CallCalendar.Bll.Mappings;
 using CallCalendar.Bll.Models;
 using CallCalendar.Dal.Abstractions;
 using CallCalendar.Dal.Models;
+using CallCalendar.Texts;
 
 namespace CallCalendar.Bll.Implementations;
 
@@ -25,9 +26,10 @@ internal sealed class MeetingTypeService(IMeetingTypeRepository repository) : IM
         var title = command.Title.Trim();
         var description = NormalizeDescription(command.Description);
 
-        if (!IsValid(title, description, command.DurationMinutes))
+        var messages = CollectValidationMessages(title, description, command.DurationMinutes);
+        if (messages.Count > 0)
         {
-            return Result.Validation<MeetingType>("Проверьте поля запроса.");
+            return Result.Validation<MeetingType>(string.Join(" ", messages));
         }
 
         var record = new MeetingTypeRecord(
@@ -47,14 +49,32 @@ internal sealed class MeetingTypeService(IMeetingTypeRepository repository) : IM
         return Result.Ok(record.ToDomain());
     }
 
-    private static bool IsValid(
+    private static List<string> CollectValidationMessages(
         string title,
         string? description,
         int durationMinutes)
     {
-        return title.Length is >= 3 and <= 100
-            && description is not { Length: > 500 }
-            && AllowedDurations.Contains(durationMinutes);
+        var messages = new List<string>();
+
+        if (title.Length is < 3 or > 100)
+        {
+            messages.Add(FieldMessages.TitleLength(
+                FieldLabels.For(nameof(CreateMeetingTypeCommand.Title))));
+        }
+
+        if (description is { Length: > 500 })
+        {
+            messages.Add(FieldMessages.DescriptionLength(
+                FieldLabels.For(nameof(CreateMeetingTypeCommand.Description))));
+        }
+
+        if (!AllowedDurations.Contains(durationMinutes))
+        {
+            messages.Add(FieldMessages.DurationAllowed(
+                FieldLabels.For(nameof(CreateMeetingTypeCommand.DurationMinutes))));
+        }
+
+        return messages;
     }
 
     private static string? NormalizeDescription(string? description)

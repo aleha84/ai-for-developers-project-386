@@ -149,6 +149,14 @@ public sealed class MeetingTypeApiTests
         Assert.Contains("title", fields);
         Assert.Contains("description", fields);
         Assert.Contains("durationMinutes", fields);
+
+        var durationError = root.GetProperty("errors")
+            .EnumerateArray()
+            .Single(error => error.GetProperty("field").GetString() == "durationMinutes");
+        Assert.Contains(
+            "Длительность",
+            durationError.GetProperty("message").GetString(),
+            StringComparison.Ordinal);
     }
 
     [Fact]

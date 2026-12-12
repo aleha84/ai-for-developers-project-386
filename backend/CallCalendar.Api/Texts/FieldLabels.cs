@@ -2,7 +2,7 @@ using CallCalendar.Bll.Models;
 
 namespace CallCalendar.Texts;
 
-/// <summary>Human-readable field labels.</summary>
+/// <summary>Human-readable field labels: the single source of field names for API and BLL.</summary>
 public static class FieldLabels
 {
     /// <summary>Returns the label for a C# property name or the key itself.</summary>

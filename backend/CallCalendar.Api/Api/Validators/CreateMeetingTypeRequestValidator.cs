@@ -16,7 +16,7 @@ internal static class CreateMeetingTypeRequestValidator
         {
             errors.Add(Error(
                 nameof(request.Title),
-                $"{FieldLabels.For(nameof(request.Title))} должно содержать от 3 до 100 символов."));
+                FieldMessages.TitleLength(FieldLabels.For(nameof(request.Title)))));
         }
 
         var description = request.Description?.Trim();
@@ -24,14 +24,14 @@ internal static class CreateMeetingTypeRequestValidator
         {
             errors.Add(Error(
                 nameof(request.Description),
-                $"{FieldLabels.For(nameof(request.Description))} должно быть не длиннее 500 символов."));
+                FieldMessages.DescriptionLength(FieldLabels.For(nameof(request.Description)))));
         }
 
         if (request.DurationMinutes is not (15 or 30 or 45 or 60 or 90))
         {
             errors.Add(Error(
                 nameof(request.DurationMinutes),
-                "Выберите длительность из списка 15, 30, 45, 60 или 90 минут."));
+                FieldMessages.DurationAllowed(FieldLabels.For(nameof(request.DurationMinutes)))));
         }
 
         return errors;
