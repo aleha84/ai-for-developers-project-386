@@ -5,12 +5,259 @@
  * OpenAPI spec version: 0.1.0
  */
 /**
+ * Meeting duration in minutes.
+ */
+export type CreateMeetingTypeRequestDurationMinutes = typeof CreateMeetingTypeRequestDurationMinutes[keyof typeof CreateMeetingTypeRequestDurationMinutes];
+
+
+export const CreateMeetingTypeRequestDurationMinutes = {
+  NUMBER_15: 15,
+  NUMBER_30: 30,
+  NUMBER_45: 45,
+  NUMBER_60: 60,
+  NUMBER_90: 90,
+} as const;
+
+/**
+ * Request body for creating a meeting type.
+ */
+export interface CreateMeetingTypeRequest {
+  /** Meeting type title, trimmed to 3-100 characters. */
+  title: string;
+  /** Optional description, trimmed to at most 500 characters. */
+  description?: string;
+  /** Meeting duration in minutes. */
+  durationMinutes: CreateMeetingTypeRequestDurationMinutes;
+}
+
+/**
  * Health check response.
  */
 export interface HealthResponse {
   /** Service status. */
   status: string;
 }
+
+/**
+ * RFC 9457 problem details envelope.
+ */
+export interface ProblemDetails {
+  /** Relative problem type reference. */
+  type: string;
+  /** Stable short title for the error code. */
+  title: string;
+  /** HTTP status code. */
+  status: number;
+  /** Safe human-readable explanation. */
+  detail: string;
+  /** Request path without the query string. */
+  instance: string;
+  /** W3C trace identifier. */
+  traceId: string;
+  /** Machine-readable error code. */
+  code: string;
+}
+
+/**
+ * An unexpected server error occurred.
+ */
+export type InternalErrorProblemDetails = ProblemDetails;
+
+/**
+ * The request body could not be read.
+ */
+export type InvalidRequestProblemDetails = ProblemDetails;
+
+/**
+ * Meeting duration in minutes.
+ */
+export type MeetingTypeDurationMinutes = typeof MeetingTypeDurationMinutes[keyof typeof MeetingTypeDurationMinutes];
+
+
+export const MeetingTypeDurationMinutes = {
+  NUMBER_15: 15,
+  NUMBER_30: 30,
+  NUMBER_45: 45,
+  NUMBER_60: 60,
+  NUMBER_90: 90,
+} as const;
+
+/**
+ * A meeting type offered to guests.
+ */
+export interface MeetingType {
+  /** Server-assigned identifier. */
+  id: string;
+  /** Meeting type title. */
+  title: string;
+  /** Meeting duration in minutes. */
+  durationMinutes: MeetingTypeDurationMinutes;
+  /** Optional meeting type description. */
+  description?: string;
+}
+
+/**
+ * A meeting type with the same title already exists.
+ */
+export type MeetingTypeTitleTakenProblemDetails = ProblemDetails;
+
+/**
+ * A single validation error.
+ */
+export interface ProblemError {
+  /** Request field in camelCase. */
+  field?: string;
+  /** Human-readable message. */
+  message: string;
+}
+
+/**
+ * The request content type is not supported.
+ */
+export type UnsupportedMediaTypeProblemDetails = ProblemDetails;
+
+/**
+ * Validation failed for one or more request fields.
+ */
+export type ValidationProblemDetails = ProblemDetails & {
+  /** Field-level validation errors. */
+  errors: ProblemError[];
+};
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+export type createMeetingTypeResponse201 = {
+  data: MeetingType
+  status: 201
+}
+
+export type createMeetingTypeResponse400 = {
+  data: ValidationProblemDetails | InvalidRequestProblemDetails
+  status: 400
+}
+
+export type createMeetingTypeResponse409 = {
+  data: MeetingTypeTitleTakenProblemDetails
+  status: 409
+}
+
+export type createMeetingTypeResponse415 = {
+  data: UnsupportedMediaTypeProblemDetails
+  status: 415
+}
+
+export type createMeetingTypeResponse500 = {
+  data: InternalErrorProblemDetails
+  status: 500
+}
+
+export type createMeetingTypeResponseSuccess = (createMeetingTypeResponse201) & {
+  headers: Headers;
+};
+export type createMeetingTypeResponseError = (createMeetingTypeResponse400 | createMeetingTypeResponse409 | createMeetingTypeResponse415 | createMeetingTypeResponse500) & {
+  headers: Headers;
+};
+
+export type createMeetingTypeResponse = (createMeetingTypeResponseSuccess | createMeetingTypeResponseError)
+
+export const getCreateMeetingTypeUrl = () => {
+
+
+
+
+  return `/api/admin/meeting-types`
+}
+
+/**
+ * Create a meeting type.
+ */
+export const createMeetingType = async (createMeetingTypeRequest: CreateMeetingTypeRequest, options?: RequestInit): Promise<createMeetingTypeResponse> => {
+
+  const res = await fetch(getCreateMeetingTypeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createMeetingTypeRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createMeetingTypeResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as createMeetingTypeResponse
+}
+
+
+
+export type listMeetingTypesResponse200 = {
+  data: MeetingType[]
+  status: 200
+}
+
+export type listMeetingTypesResponse500 = {
+  data: InternalErrorProblemDetails
+  status: 500
+}
+
+export type listMeetingTypesResponseSuccess = (listMeetingTypesResponse200) & {
+  headers: Headers;
+};
+export type listMeetingTypesResponseError = (listMeetingTypesResponse500) & {
+  headers: Headers;
+};
+
+export type listMeetingTypesResponse = (listMeetingTypesResponseSuccess | listMeetingTypesResponseError)
+
+export const getListMeetingTypesUrl = () => {
+
+
+
+
+  return `/api/meeting-types`
+}
+
+/**
+ * List active meeting types.
+ */
+export const listMeetingTypes = async ( options?: RequestInit): Promise<listMeetingTypesResponse> => {
+
+  const res = await fetch(getListMeetingTypesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listMeetingTypesResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listMeetingTypesResponse
+}
+
+
 
 export type getHealthResponse200 = {
   data: HealthResponse

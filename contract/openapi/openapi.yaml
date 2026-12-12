@@ -4,6 +4,76 @@ info:
   version: 0.1.0
 tags: []
 paths:
+  /api/admin/meeting-types:
+    post:
+      operationId: createMeetingType
+      description: Create a meeting type.
+      parameters: []
+      responses:
+        '201':
+          description: Response returned after a meeting type is created.
+          headers:
+            location:
+              required: true
+              description: Relative location of the meeting type collection.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: Validation failed for one or more request fields.
+          content:
+            application/problem+json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/ValidationProblemDetails'
+                  - $ref: '#/components/schemas/InvalidRequestProblemDetails'
+        '409':
+          description: A meeting type with the same title already exists.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeTitleTakenProblemDetails'
+        '415':
+          description: The request content type is not supported.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedMediaTypeProblemDetails'
+        '500':
+          description: An unexpected server error occurred.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMeetingTypeRequest'
+  /api/meeting-types:
+    get:
+      operationId: listMeetingTypes
+      description: List active meeting types.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeetingType'
+        '500':
+          description: An unexpected server error occurred.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorProblemDetails'
   /health:
     get:
       operationId: getHealth
@@ -18,6 +88,28 @@ paths:
                 $ref: '#/components/schemas/HealthResponse'
 components:
   schemas:
+    CreateMeetingTypeRequest:
+      type: object
+      required:
+        - title
+        - durationMinutes
+      properties:
+        title:
+          type: string
+          description: Meeting type title, trimmed to 3-100 characters.
+        description:
+          type: string
+          description: Optional description, trimmed to at most 500 characters.
+        durationMinutes:
+          type: number
+          enum:
+            - 15
+            - 30
+            - 45
+            - 60
+            - 90
+          description: Meeting duration in minutes.
+      description: Request body for creating a meeting type.
     HealthResponse:
       type: object
       required:
@@ -27,6 +119,112 @@ components:
           type: string
           description: Service status.
       description: Health check response.
+    InternalErrorProblemDetails:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: An unexpected server error occurred.
+    InvalidRequestProblemDetails:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: The request body could not be read.
+    MeetingType:
+      type: object
+      required:
+        - id
+        - title
+        - durationMinutes
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Server-assigned identifier.
+        title:
+          type: string
+          description: Meeting type title.
+        durationMinutes:
+          type: number
+          enum:
+            - 15
+            - 30
+            - 45
+            - 60
+            - 90
+          description: Meeting duration in minutes.
+        description:
+          type: string
+          description: Optional meeting type description.
+      description: A meeting type offered to guests.
+    MeetingTypeTitleTakenProblemDetails:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: A meeting type with the same title already exists.
+    ProblemDetails:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - traceId
+        - code
+      properties:
+        type:
+          type: string
+          description: Relative problem type reference.
+        title:
+          type: string
+          description: Stable short title for the error code.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Safe human-readable explanation.
+        instance:
+          type: string
+          description: Request path without the query string.
+        traceId:
+          type: string
+          description: W3C trace identifier.
+        code:
+          type: string
+          description: Machine-readable error code.
+      description: RFC 9457 problem details envelope.
+    ProblemError:
+      type: object
+      required:
+        - message
+      properties:
+        field:
+          type: string
+          description: Request field in camelCase.
+        message:
+          type: string
+          description: Human-readable message.
+      description: A single validation error.
+    UnsupportedMediaTypeProblemDetails:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: The request content type is not supported.
+    ValidationProblemDetails:
+      type: object
+      required:
+        - errors
+      properties:
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemError'
+          description: Field-level validation errors.
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: Validation failed for one or more request fields.
 servers:
   - url: http://localhost:5000
     description: Local development
