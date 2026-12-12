@@ -1,4 +1,6 @@
-namespace CallCalendar.Bll;
+using CallCalendar.Bll.Models;
+
+namespace CallCalendar.Bll.Abstractions;
 
 /// <summary>Meeting type business operations.</summary>
 public interface IMeetingTypeService

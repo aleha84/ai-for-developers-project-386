@@ -1,6 +1,7 @@
-using CallCalendar.Bll;
+using CallCalendar.Api.Models;
+using CallCalendar.Bll.Abstractions;
 
-namespace CallCalendar.Api;
+namespace CallCalendar.Api.Implementations;
 
 /// <summary>Meeting type endpoints.</summary>
 public static class MeetingTypeEndpoints

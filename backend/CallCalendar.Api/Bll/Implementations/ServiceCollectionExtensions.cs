@@ -1,8 +1,10 @@
-using CallCalendar.Dal;
+using CallCalendar.Bll.Abstractions;
+using CallCalendar.Dal.Abstractions;
+using CallCalendar.Dal.Implementations;
 
 using Microsoft.Extensions.DependencyInjection;
 
-namespace CallCalendar.Bll;
+namespace CallCalendar.Bll.Implementations;
 
 /// <summary>BLL service registration.</summary>
 public static class ServiceCollectionExtensions

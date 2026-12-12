@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace CallCalendar.Api;
+namespace CallCalendar.Api.Models;
 
 /// <summary>A field-level validation error in the problem details envelope.</summary>
 /// <param name="Field">Request field in camelCase, or <see langword="null"/>.</param>

@@ -30,6 +30,7 @@
     - `Api/` — эндпоинты, DTO, ProblemDetails, middleware. Добавлять `Map*Endpoints`-extension-классы, `Program.cs` держать композиционным корнем.
     - `Bll/` — бизнес-логика, валидация, `Result<T>`. Не должен знать про HTTP.
     - `Dal/` — потокобезопасные in-memory репозитории и модели. Без бизнес-правил.
+    - Внутри каждого слоя — `Models/`, `Abstractions/`, `Implementations/`: модели и значения, интерфейсы, реализации (сервисы, репозитории, эндпоинты, маппинг, DI). Неймспейс продолжает слой, например `CallCalendar.Bll.Models`.
   - `backend/CallCalendar.Api.Tests/` — xUnit + `WebApplicationFactory`. `public partial class Program` нужен для тестов, не удалять.
 - Регистрация DI: `AddBll()` вызывает `AddDal()`; новые сервисы регистрировать там.
 - `frontend/` — React/Vite/TS. `src/api/generated/` — вывод Orval, коммитится. Vite проксирует `/api` и `/health` на `http://localhost:5000`.

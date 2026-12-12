@@ -1,9 +1,11 @@
 using System.Diagnostics;
 
+using CallCalendar.Api.Models;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace CallCalendar.Api;
+namespace CallCalendar.Api.Implementations;
 
 /// <summary>Builds RFC 9457 problem details for business and framework errors.</summary>
 public static class ProblemEnvelope

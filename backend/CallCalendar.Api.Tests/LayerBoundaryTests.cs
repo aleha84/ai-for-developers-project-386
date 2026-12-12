@@ -34,9 +34,8 @@ public sealed class LayerBoundaryTests
     {
         var violations = PublicTypesIn(surfaceNamespace)
             .SelectMany(type => ReferencedTypes(type)
-                .Where(referenced => forbiddenNamespaces.Contains(
-                    referenced.Namespace,
-                    StringComparer.Ordinal))
+                .Where(referenced => forbiddenNamespaces.Any(
+                    forbidden => IsInNamespace(referenced, forbidden)))
                 .Select(referenced => $"{type.FullName} -> {referenced.FullName}"))
             .ToArray();
 
@@ -49,8 +48,13 @@ public sealed class LayerBoundaryTests
     private static IEnumerable<Type> PublicTypesIn(string namespaceName)
     {
         return ApplicationAssembly.GetExportedTypes()
-            .Where(type => type.Namespace == namespaceName
-                || (type.Namespace?.StartsWith(namespaceName + ".", StringComparison.Ordinal) ?? false));
+            .Where(type => IsInNamespace(type, namespaceName));
+    }
+
+    private static bool IsInNamespace(Type type, string namespaceName)
+    {
+        return type.Namespace == namespaceName
+            || (type.Namespace?.StartsWith(namespaceName + ".", StringComparison.Ordinal) ?? false);
     }
 
     private static HashSet<Type> ReferencedTypes(Type type)

@@ -1,4 +1,4 @@
-namespace CallCalendar.Bll;
+namespace CallCalendar.Bll.Models;
 
 /// <summary>Business operation result. Expected failures are values, not exceptions.</summary>
 /// <typeparam name="T">Payload type.</typeparam>

@@ -1,5 +1,8 @@
-using CallCalendar.Bll;
-using CallCalendar.Dal;
+using CallCalendar.Bll.Abstractions;
+using CallCalendar.Bll.Implementations;
+using CallCalendar.Bll.Models;
+using CallCalendar.Dal.Abstractions;
+using CallCalendar.Dal.Models;
 
 using Microsoft.Extensions.DependencyInjection;
 

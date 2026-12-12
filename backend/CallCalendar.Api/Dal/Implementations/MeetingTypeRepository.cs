@@ -1,4 +1,7 @@
-namespace CallCalendar.Dal;
+using CallCalendar.Dal.Abstractions;
+using CallCalendar.Dal.Models;
+
+namespace CallCalendar.Dal.Implementations;
 
 internal sealed class MeetingTypeRepository : IMeetingTypeRepository
 {

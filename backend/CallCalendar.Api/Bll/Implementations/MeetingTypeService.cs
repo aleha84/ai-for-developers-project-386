@@ -1,6 +1,9 @@
-using CallCalendar.Dal;
+using CallCalendar.Bll.Abstractions;
+using CallCalendar.Bll.Models;
+using CallCalendar.Dal.Abstractions;
+using CallCalendar.Dal.Models;
 
-namespace CallCalendar.Bll;
+namespace CallCalendar.Bll.Implementations;
 
 internal sealed class MeetingTypeService(IMeetingTypeRepository repository) : IMeetingTypeService
 {

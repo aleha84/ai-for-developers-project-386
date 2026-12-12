@@ -1,4 +1,4 @@
-namespace CallCalendar.Api;
+namespace CallCalendar.Api.Models;
 
 /// <summary>Request body for creating a meeting type.</summary>
 /// <param name="Title">Meeting type title.</param>

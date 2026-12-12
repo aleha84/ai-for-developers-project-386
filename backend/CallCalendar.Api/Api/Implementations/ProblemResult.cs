@@ -1,9 +1,10 @@
-using CallCalendar.Bll;
+using CallCalendar.Api.Models;
+using CallCalendar.Bll.Models;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace CallCalendar.Api;
+namespace CallCalendar.Api.Implementations;
 
 /// <summary>Writes a problem details response with the standard media type.</summary>
 public sealed class ProblemResult(ProblemDetails problem) : IResult

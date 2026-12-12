@@ -1,8 +1,9 @@
 using System.Text.Json;
 
+using CallCalendar.Api.Models;
 using CallCalendar.Texts;
 
-namespace CallCalendar.Api;
+namespace CallCalendar.Api.Implementations;
 
 internal static class CreateMeetingTypeRequestValidator
 {

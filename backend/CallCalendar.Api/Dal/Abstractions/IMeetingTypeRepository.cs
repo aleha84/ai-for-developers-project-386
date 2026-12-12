@@ -1,4 +1,6 @@
-namespace CallCalendar.Dal;
+using CallCalendar.Dal.Models;
+
+namespace CallCalendar.Dal.Abstractions;
 
 /// <summary>Thread-safe meeting type storage.</summary>
 public interface IMeetingTypeRepository

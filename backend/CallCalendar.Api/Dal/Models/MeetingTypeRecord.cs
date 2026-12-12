@@ -1,4 +1,4 @@
-namespace CallCalendar.Dal;
+namespace CallCalendar.Dal.Models;
 
 /// <summary>Stored meeting type row.</summary>
 /// <param name="Id">Server-assigned identifier.</param>

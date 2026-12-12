@@ -1,6 +1,8 @@
+using CallCalendar.Dal.Abstractions;
+
 using Microsoft.Extensions.DependencyInjection;
 
-namespace CallCalendar.Dal;
+namespace CallCalendar.Dal.Implementations;
 
 /// <summary>DAL service registration.</summary>
 public static class ServiceCollectionExtensions

@@ -1,4 +1,4 @@
-namespace CallCalendar.Bll;
+namespace CallCalendar.Bll.Models;
 
 /// <summary>Command for creating a meeting type.</summary>
 /// <param name="Title">Meeting type title.</param>

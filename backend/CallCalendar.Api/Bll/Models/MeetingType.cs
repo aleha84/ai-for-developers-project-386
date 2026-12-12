@@ -1,4 +1,4 @@
-namespace CallCalendar.Bll;
+namespace CallCalendar.Bll.Models;
 
 /// <summary>Domain meeting type.</summary>
 /// <param name="Id">Server-assigned identifier.</param>

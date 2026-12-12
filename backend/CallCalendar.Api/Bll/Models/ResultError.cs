@@ -1,4 +1,4 @@
-namespace CallCalendar.Bll;
+namespace CallCalendar.Bll.Models;
 
 /// <summary>A field-level validation error.</summary>
 /// <param name="Field">Request field name, or <see langword="null"/> for a form-level error.</param>

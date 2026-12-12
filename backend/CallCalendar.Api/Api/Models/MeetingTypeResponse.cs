@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace CallCalendar.Api;
+namespace CallCalendar.Api.Models;
 
 /// <summary>Public meeting type representation.</summary>
 /// <param name="Id">Server-assigned identifier.</param>
