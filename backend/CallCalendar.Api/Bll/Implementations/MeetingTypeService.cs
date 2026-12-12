@@ -9,8 +9,6 @@ namespace CallCalendar.Bll.Implementations;
 
 internal sealed class MeetingTypeService(IMeetingTypeRepository repository) : IMeetingTypeService
 {
-    private static readonly HashSet<int> AllowedDurations = [15, 30, 45, 60, 90];
-
     public IReadOnlyList<MeetingType> GetActiveMeetingTypes()
     {
         return repository.List()
@@ -56,19 +54,20 @@ internal sealed class MeetingTypeService(IMeetingTypeRepository repository) : IM
     {
         var messages = new List<string>();
 
-        if (title.Length is < 3 or > 100)
+        if (title.Length is < MeetingTypeConstraints.TitleMinLength
+            or > MeetingTypeConstraints.TitleMaxLength)
         {
             messages.Add(FieldMessages.TitleLength(
                 FieldLabels.For(nameof(CreateMeetingTypeCommand.Title))));
         }
 
-        if (description is { Length: > 500 })
+        if (description is { Length: > MeetingTypeConstraints.DescriptionMaxLength })
         {
             messages.Add(FieldMessages.DescriptionLength(
                 FieldLabels.For(nameof(CreateMeetingTypeCommand.Description))));
         }
 
-        if (!AllowedDurations.Contains(durationMinutes))
+        if (!MeetingTypeConstraints.IsAllowedDuration(durationMinutes))
         {
             messages.Add(FieldMessages.DurationAllowed(
                 FieldLabels.For(nameof(CreateMeetingTypeCommand.DurationMinutes))));

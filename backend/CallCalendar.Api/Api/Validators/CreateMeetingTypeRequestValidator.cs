@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using CallCalendar.Api.Models;
+using CallCalendar.Bll.Models;
 using CallCalendar.Texts;
 
 namespace CallCalendar.Api.Validators;
@@ -12,7 +13,9 @@ internal static class CreateMeetingTypeRequestValidator
         var errors = new List<ProblemErrorResponse>();
         var title = request.Title?.Trim();
 
-        if (string.IsNullOrEmpty(title) || title.Length is < 3 or > 100)
+        if (string.IsNullOrEmpty(title)
+            || title.Length is < MeetingTypeConstraints.TitleMinLength
+                or > MeetingTypeConstraints.TitleMaxLength)
         {
             errors.Add(Error(
                 nameof(request.Title),
@@ -20,14 +23,15 @@ internal static class CreateMeetingTypeRequestValidator
         }
 
         var description = request.Description?.Trim();
-        if (description is { Length: > 500 })
+        if (description is { Length: > MeetingTypeConstraints.DescriptionMaxLength })
         {
             errors.Add(Error(
                 nameof(request.Description),
                 FieldMessages.DescriptionLength(FieldLabels.For(nameof(request.Description)))));
         }
 
-        if (request.DurationMinutes is not (15 or 30 or 45 or 60 or 90))
+        if (request.DurationMinutes is not { } durationMinutes
+            || !MeetingTypeConstraints.IsAllowedDuration(durationMinutes))
         {
             errors.Add(Error(
                 nameof(request.DurationMinutes),
