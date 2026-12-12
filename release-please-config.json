@@ -1,0 +1,31 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "bootstrap-sha": "4179c0748ab45908f43c86cde4ca8b8591deec6a",
+  "bump-minor-pre-major": true,
+  "initial-version": "0.0.0",
+  "include-component-in-tag": false,
+  "changelog-path": "CHANGELOG.md",
+  "extra-files": [
+    {
+      "type": "json",
+      "path": "frontend/package.json",
+      "jsonpath": "$.version"
+    },
+    {
+      "type": "json",
+      "path": "contract/package.json",
+      "jsonpath": "$.version"
+    },
+    {
+      "type": "xml",
+      "path": "backend/Directory.Build.props",
+      "xpath": "//Project/PropertyGroup/Version"
+    }
+  ],
+  "packages": {
+    ".": {
+      "package-name": "call-calendar"
+    }
+  }
+}
