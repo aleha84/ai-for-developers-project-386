@@ -9,11 +9,13 @@ namespace CallCalendar.Api.Endpoints;
 /// <summary>Meeting type endpoints.</summary>
 public static class MeetingTypeEndpoints
 {
+    private const string MeetingTypesPath = "/api/meeting-types";
+
     /// <summary>Maps public catalog and admin creation endpoints.</summary>
     public static IEndpointRouteBuilder MapMeetingTypeEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet(
-                "/api/meeting-types",
+                MeetingTypesPath,
                 (IMeetingTypeService service) => Results.Ok(
                     service.GetActiveMeetingTypes()
                         .Select(meetingType => meetingType.ToResponse())
@@ -39,7 +41,7 @@ public static class MeetingTypeEndpoints
                         return result.ToProblemResult(context);
                     }
 
-                    return Results.Created("/api/meeting-types", result.Payload.ToResponse());
+                    return Results.Created(MeetingTypesPath, result.Payload.ToResponse());
                 })
             .WithName("createMeetingType");
 
