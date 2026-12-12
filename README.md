@@ -122,7 +122,7 @@
 
 Внутренние соглашения:
 
-- BLL возвращает собственный `Result<T>` с полями `Success`, `Message`, `Payload`, `Exception`, `ErrorCode`, `Errors`.
+- BLL возвращает собственный `Result<T>` с полями `Success`, `Message`, `Payload`, `Exception`, `ErrorCode`.
 - Для ожидаемых ошибок `Exception` равен `null`; это значения, а не брошенные исключения.
 - Middleware ловит только неожиданные исключения и возвращает `500` ProblemDetails с `traceId`.
 - Битый JSON и отсутствующее тело — `400`, а не `500`.

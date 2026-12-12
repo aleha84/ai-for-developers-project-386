@@ -58,10 +58,10 @@ public sealed class MeetingTypeServiceTests
             new CreateMeetingTypeCommand("  Консультация  ", "   ", 30));
 
         Assert.True(result.Success);
-        Assert.NotNull(result.Payload);
-        Assert.Equal("Консультация", result.Payload.Title);
-        Assert.Null(result.Payload.Description);
-        Assert.True(result.Payload.IsActive);
+        var meetingType = Assert.IsType<MeetingType>(result.Payload);
+        Assert.Equal("Консультация", meetingType.Title);
+        Assert.Null(meetingType.Description);
+        Assert.True(meetingType.IsActive);
     }
 
     [Fact]

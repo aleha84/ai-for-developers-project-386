@@ -7,10 +7,11 @@ internal static class MeetingTypeApiMapping
 {
     public static CreateMeetingTypeCommand ToCommand(this CreateMeetingTypeRequest request)
     {
+        // The request validator rejects a missing or invalid title and duration before mapping.
         return new CreateMeetingTypeCommand(
-            request.Title ?? string.Empty,
+            request.Title!,
             request.Description,
-            request.DurationMinutes ?? 0);
+            request.DurationMinutes!.Value);
     }
 
     public static MeetingTypeResponse ToResponse(this MeetingType meetingType)
@@ -20,10 +21,5 @@ internal static class MeetingTypeApiMapping
             meetingType.Title,
             meetingType.DurationMinutes,
             meetingType.Description);
-    }
-
-    public static ProblemErrorResponse ToResponse(this ResultError error)
-    {
-        return new ProblemErrorResponse(error.Field, error.Message);
     }
 }

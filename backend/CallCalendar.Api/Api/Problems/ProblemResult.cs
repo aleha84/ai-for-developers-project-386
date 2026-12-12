@@ -1,4 +1,3 @@
-using CallCalendar.Api.Mappings;
 using CallCalendar.Api.Models;
 using CallCalendar.Bll.Models;
 
@@ -33,15 +32,10 @@ public sealed class ProblemResult(ProblemDetails problem) : IResult
             return new ProblemResult(ProblemEnvelope.Create(context, "internal_error"));
         }
 
-        var errors = result.Errors.Count == 0
-            ? null
-            : result.Errors.Select(error => error.ToResponse()).ToArray();
-
         return new ProblemResult(ProblemEnvelope.Create(
             context,
             result.ErrorCode ?? "internal_error",
-            result.Message,
-            errors));
+            result.Message));
     }
 
     /// <inheritdoc />

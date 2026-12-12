@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace CallCalendar.Bll.Models;
 
 /// <summary>Business operation result. Expected failures are values, not exceptions.</summary>
@@ -6,25 +8,24 @@ public sealed class Result<T>
 {
     internal Result(
         bool success,
-        T payload,
+        T? payload,
         string? message,
         string? errorCode,
-        Exception? exception,
-        IReadOnlyList<ResultError> errors)
+        Exception? exception)
     {
         Success = success;
         Payload = payload;
         Message = message;
         ErrorCode = errorCode;
         Exception = exception;
-        Errors = errors;
     }
 
     /// <summary>Whether the operation succeeded.</summary>
+    [MemberNotNullWhen(true, nameof(Payload))]
     public bool Success { get; }
 
-    /// <summary>Operation payload.</summary>
-    public T Payload { get; }
+    /// <summary>Operation payload, not <see langword="null"/> when <see cref="Success"/> is true.</summary>
+    public T? Payload { get; }
 
     /// <summary>Safe human-readable failure message.</summary>
     public string? Message { get; }
@@ -34,9 +35,6 @@ public sealed class Result<T>
 
     /// <summary>Unexpected exception, or <see langword="null"/> for expected failures.</summary>
     public Exception? Exception { get; }
-
-    /// <summary>Field-level validation errors.</summary>
-    public IReadOnlyList<ResultError> Errors { get; }
 }
 
 /// <summary>Creates typed business operation results.</summary>
@@ -45,24 +43,19 @@ public static class Result
     /// <summary>Creates a successful result.</summary>
     public static Result<T> Ok<T>(T payload)
     {
-        return new Result<T>(true, payload, null, null, null, []);
+        return new Result<T>(true, payload, null, null, null);
     }
 
     /// <summary>Creates an expected failure.</summary>
-    public static Result<T> Failure<T>(
-        string errorCode,
-        string message,
-        IReadOnlyList<ResultError>? errors = null)
+    public static Result<T> Failure<T>(string errorCode, string message)
     {
-        return new Result<T>(false, default!, message, errorCode, null, errors ?? []);
+        return new Result<T>(false, default, message, errorCode, null);
     }
 
     /// <summary>Creates a validation failure.</summary>
-    public static Result<T> Validation<T>(
-        string message,
-        IReadOnlyList<ResultError>? errors = null)
+    public static Result<T> Validation<T>(string message)
     {
-        return Failure<T>("validation_failed", message, errors);
+        return Failure<T>("validation_failed", message);
     }
 
     /// <summary>Creates an unexpected failure.</summary>
@@ -70,10 +63,9 @@ public static class Result
     {
         return new Result<T>(
             false,
-            default!,
+            default,
             "Произошла непредвиденная ошибка.",
             "internal_error",
-            exception,
-            []);
+            exception);
     }
 }
