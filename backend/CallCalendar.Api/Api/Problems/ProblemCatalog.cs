@@ -1,5 +1,7 @@
 using CallCalendar.Api.Models;
 
+using Microsoft.AspNetCore.Http;
+
 namespace CallCalendar.Api.Problems;
 
 /// <summary>Single registry of machine-readable error codes.</summary>
@@ -38,11 +40,25 @@ public static class ProblemCatalog
                 "Произошла непредвиденная ошибка. Попробуйте позже."),
         };
 
-    /// <summary>Returns the definition for a code, falling back to <c>internal_error</c>.</summary>
+    /// <summary>Returns the definition for a code or throws when the code is not registered.</summary>
+    /// <exception cref="InvalidOperationException">The code is not in the catalog.</exception>
     public static ProblemDefinition Get(string code)
     {
         return Definitions.TryGetValue(code, out var definition)
             ? definition
-            : Definitions["internal_error"];
+            : throw new InvalidOperationException($"Unknown problem code '{code}'.");
+    }
+
+    /// <summary>Maps a framework-generated status code to a registered problem code.</summary>
+    public static string CodeForStatus(int status)
+    {
+        return status switch
+        {
+            StatusCodes.Status400BadRequest => "invalid_request",
+            StatusCodes.Status404NotFound => "not_found",
+            StatusCodes.Status405MethodNotAllowed => "method_not_allowed",
+            StatusCodes.Status415UnsupportedMediaType => "unsupported_media_type",
+            _ => "internal_error",
+        };
     }
 }

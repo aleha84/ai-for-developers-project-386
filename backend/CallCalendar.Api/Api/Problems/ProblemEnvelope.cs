@@ -42,14 +42,7 @@ public static class ProblemEnvelope
     public static void Customize(ProblemDetailsContext context)
     {
         var status = context.ProblemDetails.Status ?? context.HttpContext.Response.StatusCode;
-        var code = status switch
-        {
-            StatusCodes.Status400BadRequest => "invalid_request",
-            StatusCodes.Status404NotFound => "not_found",
-            StatusCodes.Status405MethodNotAllowed => "method_not_allowed",
-            StatusCodes.Status415UnsupportedMediaType => "unsupported_media_type",
-            _ => "internal_error",
-        };
+        var code = ProblemCatalog.CodeForStatus(status);
 
         Apply(context, code);
     }
