@@ -15,6 +15,13 @@ run = [
 description = "Install hk git hooks"
 run = "hk install --mise"
 
+[tasks.generate]
+description = "Build the TypeSpec contract and regenerate the Orval SDK"
+run = [
+  "npm --prefix contract run build",
+  "npm --prefix frontend run api:generate",
+]
+
 [tasks."dev:backend"]
 description = "Run the API on http://localhost:5000"
 run = "dotnet run --project backend/CallCalendar.Api"
@@ -34,14 +41,14 @@ run = [
 description = "Run all project checks: contract, backend, frontend"
 run = [
   "npm --prefix contract ci",
-  "npm --prefix contract run build",
   "npm --prefix frontend ci",
   "hk validate",
-  "npm --prefix frontend run api:generate",
-  "git diff --exit-code -- contract/openapi frontend/src/api/generated",
+  "mise run generate",
+  "node scripts/check-generated.mjs",
   "dotnet build backend/CallCalendar.slnx --nologo",
   "dotnet format backend/CallCalendar.slnx --verify-no-changes --no-restore",
-  "dotnet test backend/CallCalendar.slnx --no-build --nologo",
+  "dotnet test backend/CallCalendar.slnx --no-build --nologo /p:CollectCoverage=true /p:Threshold=60 /p:ThresholdType=line /p:ThresholdStat=total /p:CoverletOutput=coverage/backend/ /p:CoverletOutputFormat=cobertura \"/p:ExcludeByFile=**/Program.cs\"",
+  "dotnet test backend/CallCalendar.slnx --no-build --nologo /p:CollectCoverage=true /p:Threshold=80 /p:ThresholdType=line /p:ThresholdStat=total /p:CoverletOutput=coverage/bll/ /p:CoverletOutputFormat=cobertura \"/p:Include=[CallCalendar.Api]CallCalendar.Bll.*\" \"/p:ExcludeByFile=**/Program.cs\"",
   "npm --prefix frontend run lint",
   "npm --prefix frontend run test",
   "npm --prefix frontend run build",
