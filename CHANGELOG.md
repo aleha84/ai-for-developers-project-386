@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0 (2026-12-12)
+
+
+### Features
+
+* каталог типов встреч через контрактную цепочку ([#20](https://github.com/aleha84/ai-for-developers-project-386/issues/20)) ([a4d1f34](https://github.com/aleha84/ai-for-developers-project-386/commit/a4d1f343876b70dfd16bae7158419cb5791bd996))
+
+
+### Bug Fixes
+
+* выпускать первый релиз 0.1.0, а не 0.0.0 ([#27](https://github.com/aleha84/ai-for-developers-project-386/issues/27)) ([16c6cdc](https://github.com/aleha84/ai-for-developers-project-386/commit/16c6cdcc4d198a8ed4206cd01b10c96537cea67d))
+* зафиксировать первый релиз на 0.1.0 ([#27](https://github.com/aleha84/ai-for-developers-project-386/issues/27)) ([c62713d](https://github.com/aleha84/ai-for-developers-project-386/commit/c62713d3e5a5da457e74927b5c41173366d002a4))
