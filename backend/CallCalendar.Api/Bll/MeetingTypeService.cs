@@ -24,7 +24,7 @@ internal sealed class MeetingTypeService(IMeetingTypeRepository repository) : IM
 
         if (errors.Count > 0)
         {
-            return Result.Validation<MeetingType>("Проверьте поля запроса.", errors);
+            return Result.Validation<MeetingType>("Проверьте поля запроса.");
         }
 
         var record = new MeetingTypeRecord(
