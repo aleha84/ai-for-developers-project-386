@@ -14,22 +14,18 @@ using NSwag;
 
 namespace CallCalendar.Api.Tests;
 
-public sealed class OpenApiContractTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class OpenApiContractTests
 {
     private const string MeetingTypesPath = "/api/meeting-types";
     private const string AdminMeetingTypesPath = "/api/admin/meeting-types";
 
-    private readonly HttpClient _client;
-
-    public OpenApiContractTests(WebApplicationFactory<Program> factory)
-    {
-        _client = factory.CreateClient();
-    }
-
     [Fact]
     public async Task GetHealthMatchesOpenApiContract()
     {
-        using var response = await _client.GetAsync("/health");
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync("/health");
 
         await AssertMatchesContractAsync("get", "/health", "200", response);
     }
@@ -62,7 +58,15 @@ public sealed class OpenApiContractTests : IClassFixture<WebApplicationFactory<P
             AdminMeetingTypesPath,
             new { title = "Консультация", durationMinutes = 30 });
 
-        await AssertMatchesContractAsync("post", AdminMeetingTypesPath, "201", response);
+        var contractResponse = await AssertMatchesContractAsync(
+            "post",
+            AdminMeetingTypesPath,
+            "201",
+            response);
+
+        Assert.True(contractResponse.Headers.TryGetValue("location", out var locationHeader));
+        Assert.True(Assert.IsType<OpenApiHeader>(locationHeader).IsRequired);
+        Assert.True(response.Headers.Contains("Location"));
         Assert.Equal(
             MeetingTypesPath,
             response.Headers.Location?.OriginalString);
@@ -116,7 +120,7 @@ public sealed class OpenApiContractTests : IClassFixture<WebApplicationFactory<P
         Assert.Matches(new Regex("^[0-9a-f]{32}$", RegexOptions.CultureInvariant), traceId);
     }
 
-    private static async Task AssertMatchesContractAsync(
+    private static async Task<OpenApiResponse> AssertMatchesContractAsync(
         string method,
         string path,
         string statusCode,
@@ -147,5 +151,7 @@ public sealed class OpenApiContractTests : IClassFixture<WebApplicationFactory<P
         Assert.True(
             errors.Count == 0,
             string.Join(Environment.NewLine, errors.Select(error => error.ToString())));
+
+        return contractResponse;
     }
 }
