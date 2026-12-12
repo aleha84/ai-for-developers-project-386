@@ -1,7 +1,7 @@
 using CallCalendar.Api.Models;
 using CallCalendar.Bll.Models;
 
-namespace CallCalendar.Api.Implementations;
+namespace CallCalendar.Api.Mappings;
 
 internal static class MeetingTypeApiMapping
 {

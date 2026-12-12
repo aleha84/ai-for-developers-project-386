@@ -1,6 +1,6 @@
 using CallCalendar.Api.Models;
 
-namespace CallCalendar.Api.Implementations;
+namespace CallCalendar.Api.Problems;
 
 /// <summary>Single registry of machine-readable error codes.</summary>
 public static class ProblemCatalog

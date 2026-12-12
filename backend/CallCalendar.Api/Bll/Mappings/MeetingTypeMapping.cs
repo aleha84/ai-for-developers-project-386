@@ -1,7 +1,7 @@
 using CallCalendar.Bll.Models;
 using CallCalendar.Dal.Models;
 
-namespace CallCalendar.Bll.Implementations;
+namespace CallCalendar.Bll.Mappings;
 
 internal static class MeetingTypeMapping
 {

@@ -3,7 +3,7 @@ using System.Text.Json;
 using CallCalendar.Api.Models;
 using CallCalendar.Texts;
 
-namespace CallCalendar.Api.Implementations;
+namespace CallCalendar.Api.Validators;
 
 internal static class CreateMeetingTypeRequestValidator
 {
