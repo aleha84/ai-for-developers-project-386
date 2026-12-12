@@ -121,6 +121,53 @@
   color: var(--text-h);
 }
 
+.catalog-state {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  margin-top: 32px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+
+.catalog-state--error {
+  border-color: var(--error);
+}
+
+.meeting-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meeting-type {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+
+.meeting-type h3 {
+  font-size: 1.1rem;
+}
+
+.meeting-type__duration {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.meeting-type__description {
+  color: var(--text-muted);
+}
+
 .footer {
   display: flex;
   justify-content: flex-end;

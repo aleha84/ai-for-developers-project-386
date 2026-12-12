@@ -2,14 +2,22 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getHealth } from './api/generated/call-calendar'
+import { getHealth, listMeetingTypes } from './api/generated/call-calendar'
 import App from './App'
 
 vi.mock('./api/generated/call-calendar', () => ({
   getHealth: vi.fn(),
+  listMeetingTypes: vi.fn(),
 }))
 
 const mockedGetHealth = vi.mocked(getHealth)
+const mockedListMeetingTypes = vi.mocked(listMeetingTypes)
+
+const emptyCatalog = {
+  data: [],
+  status: 200 as const,
+  headers: new Headers(),
+}
 
 const healthResponse = {
   data: { status: 'ok' },
@@ -27,6 +35,7 @@ function renderApp(initialPath = '/') {
 
 beforeEach(() => {
   mockedGetHealth.mockResolvedValue(healthResponse)
+  mockedListMeetingTypes.mockResolvedValue(emptyCatalog)
 })
 
 afterEach(() => {
@@ -49,7 +58,7 @@ describe('главная страница', () => {
     expect(await screen.findByText('Сервис: доступен')).toBeInTheDocument()
   })
 
-  it('открывает заглушку записи и возвращает на главную', async () => {
+  it('открывает страницу записи с каталогом типов встреч', async () => {
     const user = userEvent.setup()
     renderApp()
 
@@ -58,12 +67,8 @@ describe('главная страница', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Запись на звонок' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('🚧 Under construction')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('link', { name: 'На главную' }))
-
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Календарь звонков' }),
+      await screen.findByText('Пока нет доступных типов встреч.'),
     ).toBeInTheDocument()
   })
 })
