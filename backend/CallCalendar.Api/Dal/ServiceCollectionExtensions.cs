@@ -8,6 +8,7 @@ public static class ServiceCollectionExtensions
     /// <summary>Registers data access services.</summary>
     public static IServiceCollection AddDal(this IServiceCollection services)
     {
+        services.AddSingleton<IMeetingTypeRepository>(_ => new MeetingTypeRepository());
         return services;
     }
 }

@@ -1,0 +1,19 @@
+using CallCalendar.Bll;
+
+namespace CallCalendar.Texts;
+
+/// <summary>Human-readable field labels.</summary>
+public static class FieldLabels
+{
+    /// <summary>Returns the label for a C# property name or the key itself.</summary>
+    public static string For(string key)
+    {
+        return key switch
+        {
+            nameof(MeetingType.Title) => "Название",
+            nameof(MeetingType.Description) => "Описание",
+            nameof(MeetingType.DurationMinutes) => "Длительность",
+            _ => key,
+        };
+    }
+}

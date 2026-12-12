@@ -1,0 +1,258 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+using CallCalendar.Bll;
+using CallCalendar.Dal;
+
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace CallCalendar.Api.Tests;
+
+public sealed class MeetingTypeApiTests
+{
+    private const string MeetingTypesPath = "/api/meeting-types";
+    private const string AdminMeetingTypesPath = "/api/admin/meeting-types";
+    private static readonly string[] OrderedTitles = ["Альфа", "Вега", "Бета", "Гамма"];
+
+    [Fact]
+    public async Task GetMeetingTypesReturnsEmptyArrayWhenCatalogIsEmpty()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(MeetingTypesPath);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(JsonValueKind.Array, body.RootElement.ValueKind);
+        Assert.Empty(body.RootElement.EnumerateArray());
+    }
+
+    [Fact]
+    public async Task GetMeetingTypesReturnsOnlyActiveTypesInRequiredOrder()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
+        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Бета", null, 30, true));
+        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Гамма", null, 90, true));
+        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Альфа", null, 15, true));
+        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Вега", null, 15, true));
+        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Скрытый", null, 15, false));
+
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync(MeetingTypesPath);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var items = body.RootElement.EnumerateArray().ToArray();
+
+        Assert.Equal(
+            OrderedTitles,
+            items.Select(item => item.GetProperty("title").GetString()));
+        Assert.All(
+            items,
+            item =>
+            {
+                Assert.False(item.TryGetProperty("isActive", out _));
+                Assert.False(item.TryGetProperty("description", out _));
+            });
+    }
+
+    [Fact]
+    public async Task CreateMeetingTypeReturnsCreatedPublicTypeWithLocation()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new
+            {
+                title = "  Консультация  ",
+                description = "  Разберём задачу  ",
+                durationMinutes = 45,
+                isActive = false,
+            });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(
+            MeetingTypesPath,
+            response.Headers.Location?.OriginalString);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.True(Guid.TryParse(body.RootElement.GetProperty("id").GetString(), out _));
+        Assert.Equal("Консультация", body.RootElement.GetProperty("title").GetString());
+        Assert.Equal("Разберём задачу", body.RootElement.GetProperty("description").GetString());
+        Assert.Equal(45, body.RootElement.GetProperty("durationMinutes").GetInt32());
+        Assert.False(body.RootElement.TryGetProperty("isActive", out _));
+
+        using var catalog = await client.GetAsync(MeetingTypesPath);
+        using var catalogBody = JsonDocument.Parse(await catalog.Content.ReadAsStringAsync());
+        Assert.Single(catalogBody.RootElement.EnumerateArray());
+    }
+
+    [Fact]
+    public async Task CreateMeetingTypeOmitsEmptyDescription()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new
+            {
+                title = "Консультация",
+                description = "   ",
+                durationMinutes = 30,
+            });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.False(body.RootElement.TryGetProperty("description", out _));
+    }
+
+    [Fact]
+    public async Task CreateMeetingTypeReturnsValidationErrorsForInvalidFields()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new
+            {
+                title = "ab",
+                description = new string('x', 501),
+                durationMinutes = 20,
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = body.RootElement;
+        Assert.Equal("validation_failed", root.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("traceId").GetString()));
+
+        var fields = root.GetProperty("errors")
+            .EnumerateArray()
+            .Select(error => error.GetProperty("field").GetString())
+            .ToArray();
+        Assert.Contains("title", fields);
+        Assert.Contains("description", fields);
+        Assert.Contains("durationMinutes", fields);
+    }
+
+    [Fact]
+    public async Task CreateMeetingTypeReturnsConflictForDuplicateTitleIgnoringCase()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var created = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new { title = "Консультация", durationMinutes = 30 });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        using var response = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new { title = "  консультация  ", durationMinutes = 60 });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(
+            "meeting_type_title_taken",
+            body.RootElement.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(body.RootElement.GetProperty("traceId").GetString()));
+    }
+
+    [Fact]
+    public async Task CreateMeetingTypeReturnsInvalidRequestForMalformedJson()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        using var content = new StringContent("{ not json", System.Text.Encoding.UTF8, "application/json");
+
+        using var response = await client.PostAsync(AdminMeetingTypesPath, content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("invalid_request", body.RootElement.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(body.RootElement.GetProperty("traceId").GetString()));
+    }
+
+    [Fact]
+    public async Task CreateMeetingTypeReturnsUnsupportedMediaTypeForWrongContentType()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        using var content = new StringContent("title=test", System.Text.Encoding.UTF8, "text/plain");
+
+        using var response = await client.PostAsync(AdminMeetingTypesPath, content);
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(
+            "unsupported_media_type",
+            body.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UnexpectedExceptionReturnsSafeProblemDetails()
+    {
+        using var factory = new ThrowingMeetingTypeServiceFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(MeetingTypesPath);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = body.RootElement;
+        Assert.Equal("internal_error", root.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("traceId").GetString()));
+        Assert.DoesNotContain("boom", root.GetProperty("detail").GetString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class ThrowingMeetingTypeServiceFactory : WebApplicationFactory<Program>
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IMeetingTypeService>();
+                services.AddSingleton<IMeetingTypeService, ThrowingMeetingTypeService>();
+            });
+        }
+    }
+
+    private sealed class ThrowingMeetingTypeService : IMeetingTypeService
+    {
+        public IReadOnlyList<MeetingType> GetActiveMeetingTypes()
+        {
+            throw new InvalidOperationException("boom");
+        }
+
+        public Result<MeetingType> CreateMeetingType(CreateMeetingTypeCommand command)
+        {
+            throw new InvalidOperationException("boom");
+        }
+    }
+}
