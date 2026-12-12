@@ -14,8 +14,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddBll(this IServiceCollection services)
     {
         services.AddDal();
-        services.AddSingleton<IMeetingTypeService>(
-            provider => new MeetingTypeService(provider.GetRequiredService<IMeetingTypeRepository>()));
+        services.AddTransient<IMeetingTypeService, MeetingTypeService>();
         return services;
     }
 }
