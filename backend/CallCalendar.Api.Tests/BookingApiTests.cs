@@ -212,9 +212,10 @@ public sealed class BookingApiTests
     }
 
     [Theory]
-    [InlineData("2026-12-19T07:00:00Z")]
-    [InlineData("2026-12-27T07:00:00Z")]
-    public async Task PostBookingRejectsStartOutsideBookingWindow(string start)
+    [InlineData("2026-12-11T10:00:00+03:00")] // Friday before the window.
+    [InlineData("2026-12-28T10:00:00+03:00")] // Monday after the last window day.
+    [InlineData("2026-12-26T10:00:00+03:00")] // Saturday inside the window.
+    public async Task PostBookingRejectsStartOutsideWorkingDaysOrWindow(string start)
     {
         using var factory = new FixedTimeFactory(WindowStart);
         var typeId = SeedMeetingType(factory, 30);
