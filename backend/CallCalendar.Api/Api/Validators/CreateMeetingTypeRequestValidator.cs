@@ -1,7 +1,6 @@
-using System.Text.Json;
-
 using CallCalendar.Api.Models;
 using CallCalendar.Bll.Models;
+using CallCalendar.Bll.Rules;
 using CallCalendar.Texts;
 
 namespace CallCalendar.Api.Validators;
@@ -17,7 +16,7 @@ internal static class CreateMeetingTypeRequestValidator
             || title.Length is < MeetingTypeConstraints.TitleMinLength
                 or > MeetingTypeConstraints.TitleMaxLength)
         {
-            errors.Add(Error(
+            errors.Add(FieldError.For(
                 nameof(request.Title),
                 FieldMessages.TitleLength(FieldLabels.For(nameof(request.Title)))));
         }
@@ -25,7 +24,7 @@ internal static class CreateMeetingTypeRequestValidator
         var description = request.Description?.Trim();
         if (description is { Length: > MeetingTypeConstraints.DescriptionMaxLength })
         {
-            errors.Add(Error(
+            errors.Add(FieldError.For(
                 nameof(request.Description),
                 FieldMessages.DescriptionLength(FieldLabels.For(nameof(request.Description)))));
         }
@@ -33,21 +32,11 @@ internal static class CreateMeetingTypeRequestValidator
         if (request.DurationMinutes is not { } durationMinutes
             || !MeetingTypeConstraints.IsAllowedDuration(durationMinutes))
         {
-            errors.Add(Error(
+            errors.Add(FieldError.For(
                 nameof(request.DurationMinutes),
                 FieldMessages.DurationAllowed(FieldLabels.For(nameof(request.DurationMinutes)))));
         }
 
         return errors;
-    }
-
-    private static ProblemErrorResponse Error(string field, string message)
-    {
-        return new ProblemErrorResponse(ToCamelCase(field), message);
-    }
-
-    private static string ToCamelCase(string fieldName)
-    {
-        return JsonNamingPolicy.CamelCase.ConvertName(fieldName);
     }
 }

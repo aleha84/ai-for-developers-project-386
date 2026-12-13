@@ -37,6 +37,24 @@ run = [
   "npm --prefix frontend run build",
 ]
 
+[tasks."e2e:install"]
+description = "Install the Chromium browser for Playwright (once per machine)"
+run = "npm --prefix frontend run e2e:install"
+
+[tasks.e2e]
+description = "Run Playwright E2E scenarios in Chromium against a real backend and a built frontend"
+run = [
+  "npm --prefix frontend ci",
+  "npm --prefix frontend run e2e",
+]
+
+[tasks.verify]
+description = "Run the full local gate and then the browser scenarios"
+run = [
+  "mise run check",
+  "mise run e2e",
+]
+
 [tasks.check]
 description = "Run all project checks: contract, backend, frontend"
 run = [

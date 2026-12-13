@@ -1,9 +1,9 @@
 using CallCalendar.Bll.Abstractions;
 using CallCalendar.Bll.Implementations;
 using CallCalendar.Dal;
-using CallCalendar.Dal.Abstractions;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CallCalendar.Bll;
 
@@ -14,7 +14,11 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddBll(this IServiceCollection services)
     {
         services.AddDal();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddTransient<IMeetingTypeService, MeetingTypeService>();
+        services.AddTransient<IBookingWindowService, BookingWindowService>();
+        services.AddTransient<IAvailabilityService, AvailabilityService>();
+        services.AddTransient<IBookingService, BookingService>();
         return services;
     }
 }

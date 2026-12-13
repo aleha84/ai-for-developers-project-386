@@ -5,6 +5,53 @@
  * OpenAPI spec version: 0.1.0
  */
 /**
+ * A free slot of the selected meeting type.
+ */
+export interface AvailabilitySlot {
+  /** Slot start moment in UTC. */
+  start: string;
+  /** Slot end moment in UTC. */
+  end: string;
+}
+
+/**
+ * A booking created by a guest.
+ */
+export interface BookingResponse {
+  /** Server-assigned identifier. */
+  id: string;
+  /** Selected meeting type identifier. */
+  meetingTypeId: string;
+  /** Booking start moment in UTC. */
+  start: string;
+  /** Booking end moment in UTC, computed from the current meeting type duration. */
+  end: string;
+  /** Guest name. */
+  name: string;
+  /** Guest email. */
+  email: string;
+}
+
+/**
+ * Booking window: 14 Moscow calendar days in ascending order, the first one is today.
+ */
+export type BookingWindow = string[];
+
+/**
+ * Request body for creating a booking.
+ */
+export interface CreateBookingRequest {
+  /** Selected meeting type identifier. */
+  typeId: string;
+  /** Booking start moment with an explicit offset. */
+  start: string;
+  /** Guest name, trimmed to 2-100 characters. */
+  name: string;
+  /** Guest email, trimmed to at most 200 characters. */
+  email: string;
+}
+
+/**
  * Meeting duration in minutes.
  */
 export type CreateMeetingTypeRequestDurationMinutes = typeof CreateMeetingTypeRequestDurationMinutes[keyof typeof CreateMeetingTypeRequestDurationMinutes];
@@ -97,6 +144,16 @@ export interface MeetingType {
 }
 
 /**
+ * The selected meeting type was deleted while the guest was choosing.
+ */
+export type MeetingTypeDeletedProblemDetails = ProblemDetails;
+
+/**
+ * The requested meeting type does not exist or is not active.
+ */
+export type MeetingTypeNotFoundProblemDetails = ProblemDetails;
+
+/**
  * A meeting type with the same title already exists.
  */
 export type MeetingTypeTitleTakenProblemDetails = ProblemDetails;
@@ -112,6 +169,11 @@ export interface ProblemError {
 }
 
 /**
+ * The selected slot is no longer available.
+ */
+export type SlotUnavailableProblemDetails = ProblemDetails;
+
+/**
  * The request content type is not supported.
  */
 export type UnsupportedMediaTypeProblemDetails = ProblemDetails;
@@ -122,6 +184,11 @@ export type UnsupportedMediaTypeProblemDetails = ProblemDetails;
 export type ValidationProblemDetails = ProblemDetails & {
   /** Field-level validation errors. */
   errors: ProblemError[];
+};
+
+export type GetAvailabilityParams = {
+  meetingTypeId: string;
+  date: string;
 };
 
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
@@ -143,6 +210,62 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   }
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
+
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
+export type listAdminBookingsResponse200 = {
+  data: BookingResponse[]
+  status: 200
+}
+
+export type listAdminBookingsResponse500 = {
+  data: InternalErrorProblemDetails
+  status: 500
+}
+
+export type listAdminBookingsResponseSuccess = (listAdminBookingsResponse200) & {
+  headers: Headers;
+};
+export type listAdminBookingsResponseError = (listAdminBookingsResponse500) & {
+  headers: Headers;
+};
+
+export type listAdminBookingsResponse = (listAdminBookingsResponseSuccess | listAdminBookingsResponseError)
+
+export const getListAdminBookingsUrl = () => {
+
+
+
+
+  return `/api/admin/bookings`
+}
+
+/**
+ * List all owner bookings sorted by start moment ascending.
+ */
+export const listAdminBookings = async ( options?: RequestInit): Promise<listAdminBookingsResponse> => {
+
+  const res = await fetch(getListAdminBookingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAdminBookingsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listAdminBookingsResponse
+}
+
+
 
 export type createMeetingTypeResponse201 = {
   data: MeetingType
@@ -194,9 +317,7 @@ export const createMeetingType = async (createMeetingTypeRequest: CreateMeetingT
   const res = await fetch(getCreateMeetingTypeUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createMeetingTypeRequest)
+    ...jsonRequestOptions('POST', createMeetingTypeRequest, options?.headers)
   }
 )
 
@@ -205,6 +326,186 @@ export const createMeetingType = async (createMeetingTypeRequest: CreateMeetingT
 
   const data: createMeetingTypeResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as createMeetingTypeResponse
+}
+
+
+
+export type getAvailabilityResponse200 = {
+  data: AvailabilitySlot[]
+  status: 200
+}
+
+export type getAvailabilityResponse400 = {
+  data: ValidationProblemDetails
+  status: 400
+}
+
+export type getAvailabilityResponse404 = {
+  data: MeetingTypeNotFoundProblemDetails
+  status: 404
+}
+
+export type getAvailabilityResponse500 = {
+  data: InternalErrorProblemDetails
+  status: 500
+}
+
+export type getAvailabilityResponseSuccess = (getAvailabilityResponse200) & {
+  headers: Headers;
+};
+export type getAvailabilityResponseError = (getAvailabilityResponse400 | getAvailabilityResponse404 | getAvailabilityResponse500) & {
+  headers: Headers;
+};
+
+export type getAvailabilityResponse = (getAvailabilityResponseSuccess | getAvailabilityResponseError)
+
+export const getGetAvailabilityUrl = (params: GetAvailabilityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/availability?${stringifiedParams}` : `/api/availability`
+}
+
+/**
+ * Get free slots of one Moscow calendar day for the selected meeting type.
+ */
+export const getAvailability = async (params: GetAvailabilityParams, options?: RequestInit): Promise<getAvailabilityResponse> => {
+
+  const res = await fetch(getGetAvailabilityUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAvailabilityResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getAvailabilityResponse
+}
+
+
+
+export type getBookingWindowResponse200 = {
+  data: BookingWindow
+  status: 200
+}
+
+export type getBookingWindowResponse500 = {
+  data: InternalErrorProblemDetails
+  status: 500
+}
+
+export type getBookingWindowResponseSuccess = (getBookingWindowResponse200) & {
+  headers: Headers;
+};
+export type getBookingWindowResponseError = (getBookingWindowResponse500) & {
+  headers: Headers;
+};
+
+export type getBookingWindowResponse = (getBookingWindowResponseSuccess | getBookingWindowResponseError)
+
+export const getGetBookingWindowUrl = () => {
+
+
+
+
+  return `/api/booking-window`
+}
+
+/**
+ * Get the booking window: 14 Moscow calendar days, the first one is today.
+ */
+export const getBookingWindow = async ( options?: RequestInit): Promise<getBookingWindowResponse> => {
+
+  const res = await fetch(getGetBookingWindowUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getBookingWindowResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getBookingWindowResponse
+}
+
+
+
+export type createBookingResponse201 = {
+  data: BookingResponse
+  status: 201
+}
+
+export type createBookingResponse400 = {
+  data: ValidationProblemDetails | InvalidRequestProblemDetails
+  status: 400
+}
+
+export type createBookingResponse409 = {
+  data: MeetingTypeDeletedProblemDetails | SlotUnavailableProblemDetails
+  status: 409
+}
+
+export type createBookingResponse415 = {
+  data: UnsupportedMediaTypeProblemDetails
+  status: 415
+}
+
+export type createBookingResponse500 = {
+  data: InternalErrorProblemDetails
+  status: 500
+}
+
+export type createBookingResponseSuccess = (createBookingResponse201) & {
+  headers: Headers;
+};
+export type createBookingResponseError = (createBookingResponse400 | createBookingResponse409 | createBookingResponse415 | createBookingResponse500) & {
+  headers: Headers;
+};
+
+export type createBookingResponse = (createBookingResponseSuccess | createBookingResponseError)
+
+export const getCreateBookingUrl = () => {
+
+
+
+
+  return `/api/bookings`
+}
+
+/**
+ * Create a booking for the selected meeting type and slot.
+ */
+export const createBooking = async (createBookingRequest: CreateBookingRequest, options?: RequestInit): Promise<createBookingResponse> => {
+
+  const res = await fetch(getCreateBookingUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createBookingRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createBookingResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as createBookingResponse
 }
 
 

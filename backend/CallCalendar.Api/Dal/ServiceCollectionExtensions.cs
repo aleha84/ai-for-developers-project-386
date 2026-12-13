@@ -12,6 +12,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddDal(this IServiceCollection services)
     {
         services.AddSingleton<IMeetingTypeRepository, MeetingTypeRepository>();
+        services.AddSingleton<IBookingRepository, BookingRepository>();
         return services;
     }
 }

@@ -1,14 +1,16 @@
 using CallCalendar.Bll.Abstractions;
 using CallCalendar.Bll.Mappings;
 using CallCalendar.Bll.Models;
+using CallCalendar.Bll.Rules;
 using CallCalendar.Dal.Abstractions;
-using CallCalendar.Dal.Models;
 using CallCalendar.Texts;
 
 namespace CallCalendar.Bll.Implementations;
 
 internal sealed class MeetingTypeService(IMeetingTypeRepository repository) : IMeetingTypeService
 {
+    private static readonly object WriteGate = new();
+
     public IReadOnlyList<MeetingType> GetActiveMeetingTypes()
     {
         return repository.List()
@@ -30,21 +32,21 @@ internal sealed class MeetingTypeService(IMeetingTypeRepository repository) : IM
             return Result.Validation<MeetingType>(string.Join(" ", messages));
         }
 
-        var record = new MeetingTypeRecord(
-            Guid.NewGuid(),
-            title,
-            description,
-            command.DurationMinutes,
-            true);
-
-        if (!repository.TryAdd(record))
+        lock (WriteGate)
         {
-            return Result.Failure<MeetingType>(
-                "meeting_type_title_taken",
-                "Тип встречи с таким названием уже существует.");
-        }
+            var titleTaken = repository.List().Any(record => string.Equals(
+                record.Title.Trim(),
+                title,
+                StringComparison.OrdinalIgnoreCase));
 
-        return Result.Ok(record.ToDomain());
+            if (titleTaken)
+            {
+                return Result.Failure<MeetingType>("meeting_type_title_taken");
+            }
+
+            var record = repository.Add(title, description, command.DurationMinutes);
+            return Result.Ok(record.ToDomain());
+        }
     }
 
     private static List<string> CollectValidationMessages(
