@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 
 using CallCalendar.Api.Models;
 using CallCalendar.Bll.Models;
@@ -9,50 +8,39 @@ namespace CallCalendar.Api.Validators;
 
 internal static class CreateBookingRequestValidator
 {
-    public static CreateBookingCommand? Validate(
-        CreateBookingRequest request,
-        out IReadOnlyList<ProblemErrorResponse> errors)
+    public static IReadOnlyList<ProblemErrorResponse> Validate(CreateBookingRequest request)
     {
-        var collected = new List<ProblemErrorResponse>();
+        var errors = new List<ProblemErrorResponse>();
 
-        var typeId = ValidateTypeId(request.TypeId, collected);
-        var start = ValidateStart(request.Start, collected);
-        var name = ValidateName(request.Name, collected);
-        var email = ValidateEmail(request.Email, collected);
+        ValidateTypeId(request.TypeId, errors);
+        ValidateStart(request.Start, errors);
+        ValidateName(request.Name, errors);
+        ValidateEmail(request.Email, errors);
 
-        errors = collected;
-
-        return typeId is { } bookingTypeId
-            && start is { } bookingStart
-            && name is not null
-            && email is not null
-            ? new CreateBookingCommand(bookingTypeId, bookingStart, name, email)
-            : null;
+        return errors;
     }
 
-    private static Guid? ValidateTypeId(
+    private static void ValidateTypeId(
         string? value,
         List<ProblemErrorResponse> errors)
     {
-        if (Guid.TryParse(value, out var typeId))
+        if (Guid.TryParse(value, out _))
         {
-            return typeId;
+            return;
         }
 
-        errors.Add(Error(
+        errors.Add(FieldError.For(
             nameof(CreateBookingRequest.TypeId),
             string.IsNullOrWhiteSpace(value)
                 ? FieldMessages.Required(FieldLabels.For(nameof(CreateBookingCommand.MeetingTypeId)))
                 : FieldMessages.InvalidIdentifier(FieldLabels.For(nameof(CreateBookingCommand.MeetingTypeId)))));
-
-        return null;
     }
 
     /// <summary>
     /// A start without an explicit offset is rejected: System.Text.Json would bind it as the
     /// local time of the server instead of failing, so the offset is checked on the raw string.
     /// </summary>
-    private static DateTimeOffset? ValidateStart(
+    private static void ValidateStart(
         string? value,
         List<ProblemErrorResponse> errors)
     {
@@ -61,8 +49,8 @@ internal static class CreateBookingRequestValidator
 
         if (string.IsNullOrEmpty(trimmed))
         {
-            errors.Add(Error(nameof(CreateBookingCommand.Start), FieldMessages.Required(label)));
-            return null;
+            errors.Add(FieldError.For(nameof(CreateBookingCommand.Start), FieldMessages.Required(label)));
+            return;
         }
 
         if (!HasExplicitOffset(trimmed)
@@ -70,16 +58,13 @@ internal static class CreateBookingRequestValidator
                 trimmed,
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.None,
-                out var start))
+                out _))
         {
-            errors.Add(Error(nameof(CreateBookingCommand.Start), FieldMessages.StartOffset(label)));
-            return null;
+            errors.Add(FieldError.For(nameof(CreateBookingCommand.Start), FieldMessages.StartOffset(label)));
         }
-
-        return start.ToUniversalTime();
     }
 
-    private static string? ValidateName(
+    private static void ValidateName(
         string? value,
         List<ProblemErrorResponse> errors)
     {
@@ -89,16 +74,13 @@ internal static class CreateBookingRequestValidator
             || name.Length is < BookingConstraints.NameMinLength
                 or > BookingConstraints.NameMaxLength)
         {
-            errors.Add(Error(
+            errors.Add(FieldError.For(
                 nameof(CreateBookingCommand.Name),
                 FieldMessages.NameLength(FieldLabels.For(nameof(CreateBookingCommand.Name)))));
-            return null;
         }
-
-        return name;
     }
 
-    private static string? ValidateEmail(
+    private static void ValidateEmail(
         string? value,
         List<ProblemErrorResponse> errors)
     {
@@ -107,17 +89,14 @@ internal static class CreateBookingRequestValidator
 
         if (string.IsNullOrEmpty(email))
         {
-            errors.Add(Error(nameof(CreateBookingCommand.Email), FieldMessages.Required(label)));
-            return null;
+            errors.Add(FieldError.For(nameof(CreateBookingCommand.Email), FieldMessages.Required(label)));
+            return;
         }
 
         if (email.Length > BookingConstraints.EmailMaxLength || !HasEmailShape(email))
         {
-            errors.Add(Error(nameof(CreateBookingCommand.Email), FieldMessages.EmailFormat(label)));
-            return null;
+            errors.Add(FieldError.For(nameof(CreateBookingCommand.Email), FieldMessages.EmailFormat(label)));
         }
-
-        return email;
     }
 
     private static bool HasEmailShape(string email)
@@ -158,15 +137,5 @@ internal static class CreateBookingRequestValidator
             && char.IsAsciiDigit(value[^4])
             && char.IsAsciiDigit(value[^2])
             && char.IsAsciiDigit(value[^1]);
-    }
-
-    private static ProblemErrorResponse Error(string field, string message)
-    {
-        return new ProblemErrorResponse(ToCamelCase(field), message);
-    }
-
-    private static string ToCamelCase(string fieldName)
-    {
-        return JsonNamingPolicy.CamelCase.ConvertName(fieldName);
     }
 }

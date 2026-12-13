@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 
 using CallCalendar.Api.Models;
 using CallCalendar.Bll.Models;
@@ -37,7 +36,7 @@ internal static class AvailabilityRequestValidator
             return typeId;
         }
 
-        errors.Add(Error(
+        errors.Add(FieldError.For(
             nameof(AvailabilityQuery.MeetingTypeId),
             string.IsNullOrWhiteSpace(value)
                 ? FieldMessages.Required(FieldLabels.For(nameof(AvailabilityQuery.MeetingTypeId)))
@@ -58,22 +57,12 @@ internal static class AvailabilityRequestValidator
             return date;
         }
 
-        errors.Add(Error(
+        errors.Add(FieldError.For(
             nameof(AvailabilityQuery.Date),
             string.IsNullOrWhiteSpace(value)
                 ? FieldMessages.Required(FieldLabels.For(nameof(AvailabilityQuery.Date)))
                 : FieldMessages.InvalidDate(FieldLabels.For(nameof(AvailabilityQuery.Date)))));
 
         return null;
-    }
-
-    private static ProblemErrorResponse Error(string field, string message)
-    {
-        return new ProblemErrorResponse(ToCamelCase(field), message);
-    }
-
-    private static string ToCamelCase(string fieldName)
-    {
-        return JsonNamingPolicy.CamelCase.ConvertName(fieldName);
     }
 }
