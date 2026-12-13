@@ -252,20 +252,92 @@ public sealed class AvailabilityApiTests
         Assert.DoesNotContain("boom", root.GetProperty("detail").GetString(), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task GetAvailabilityHidesSlotsOccupiedByBookingOfAnotherType()
+    {
+        using var factory = new FixedTimeFactory(WindowStartMorning);
+        var bookedTypeId = SeedMeetingType(factory, 30, "Консультация");
+        var queriedTypeId = SeedMeetingType(factory, 15, "Знакомство");
+        SeedBooking(factory, bookedTypeId, "2026-12-14T07:00:00Z");
+        using var client = factory.CreateClient();
+
+        var slots = await GetSlotsAsync(client, queriedTypeId, Monday);
+
+        var starts = slots
+            .Select(slot => DateTimeOffset.Parse(slot.Start, CultureInfo.InvariantCulture))
+            .ToArray();
+        Assert.DoesNotContain(starts, start => start == ParseMoment("2026-12-14T07:00:00Z"));
+        Assert.DoesNotContain(starts, start => start == ParseMoment("2026-12-14T07:15:00Z"));
+        Assert.Contains(starts, start => start == ParseMoment("2026-12-14T07:30:00Z"));
+    }
+
+    [Fact]
+    public async Task GetAvailabilityKeepsBackToBackSlotAvailable()
+    {
+        using var factory = new FixedTimeFactory(WindowStartMorning);
+        var firstTypeId = SeedMeetingType(factory, 30, "Консультация");
+        var secondTypeId = SeedMeetingType(factory, 60, "Собеседование");
+        SeedBooking(factory, firstTypeId, "2026-12-14T07:00:00Z");
+        using var client = factory.CreateClient();
+
+        var slots = await GetSlotsAsync(client, secondTypeId, Monday);
+
+        var starts = slots
+            .Select(slot => DateTimeOffset.Parse(slot.Start, CultureInfo.InvariantCulture))
+            .ToArray();
+        Assert.DoesNotContain(starts, start => start == ParseMoment("2026-12-14T07:00:00Z"));
+        Assert.Contains(starts, start => start == ParseMoment("2026-12-14T07:30:00Z"));
+    }
+
+    [Fact]
+    public async Task GetAvailabilityBlocksStartsUntilInProgressBookingEnds()
+    {
+        using var factory = new FixedTimeFactory(ParseMoment("2026-12-14T07:20:00Z"));
+        var bookedTypeId = SeedMeetingType(factory, 90, "Собеседование");
+        var queriedTypeId = SeedMeetingType(factory, 30, "Консультация");
+        SeedBooking(factory, bookedTypeId, "2026-12-14T06:45:00Z");
+        using var client = factory.CreateClient();
+
+        var slots = await GetSlotsAsync(client, queriedTypeId, Monday);
+
+        Assert.NotEmpty(slots);
+        Assert.Equal("2026-12-14T08:15:00Z", slots[0].Start);
+    }
+
     private static Guid SeedMeetingType(
         WebApplicationFactory<Program> factory,
         int durationMinutes,
+        string title = "Консультация",
         bool isActive = true)
     {
         var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
         var record = new MeetingTypeRecord(
             Guid.NewGuid(),
-            "Консультация",
+            title,
             null,
             durationMinutes,
             isActive);
         repository.TryAdd(record);
         return record.Id;
+    }
+
+    private static void SeedBooking(
+        WebApplicationFactory<Program> factory,
+        Guid meetingTypeId,
+        string start)
+    {
+        var repository = factory.Services.GetRequiredService<IBookingRepository>();
+        repository.Add(new BookingRecord(
+            Guid.NewGuid(),
+            meetingTypeId,
+            ParseMoment(start),
+            "Гость",
+            "guest@example.com"));
+    }
+
+    private static DateTimeOffset ParseMoment(string moment)
+    {
+        return DateTimeOffset.Parse(moment, CultureInfo.InvariantCulture);
     }
 
     private static async Task<IReadOnlyList<Slot>> GetSlotsAsync(

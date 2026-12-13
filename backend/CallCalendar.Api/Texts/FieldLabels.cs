@@ -15,6 +15,9 @@ public static class FieldLabels
             nameof(MeetingType.DurationMinutes) => "Длительность",
             nameof(AvailabilityQuery.MeetingTypeId) => "Тип встречи",
             nameof(AvailabilityQuery.Date) => "Дата",
+            nameof(CreateBookingCommand.Start) => "Начало встречи",
+            nameof(CreateBookingCommand.Name) => "Имя",
+            nameof(CreateBookingCommand.Email) => "Email",
             _ => key,
         };
     }

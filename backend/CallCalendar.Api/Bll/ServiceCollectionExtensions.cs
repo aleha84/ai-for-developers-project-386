@@ -17,6 +17,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IMeetingTypeService, MeetingTypeService>();
         services.AddTransient<IBookingWindowService, BookingWindowService>();
         services.AddTransient<IAvailabilityService, AvailabilityService>();
+        services.AddTransient<IBookingService, BookingService>();
         return services;
     }
 }
