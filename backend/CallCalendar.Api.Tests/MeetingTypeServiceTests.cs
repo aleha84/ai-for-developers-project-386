@@ -2,7 +2,6 @@ using CallCalendar.Bll;
 using CallCalendar.Bll.Abstractions;
 using CallCalendar.Bll.Models;
 using CallCalendar.Dal.Abstractions;
-using CallCalendar.Dal.Models;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,11 +15,11 @@ public sealed class MeetingTypeServiceTests
     public void GetActiveMeetingTypesFiltersInactiveAndSortsByDurationThenTitle()
     {
         using var provider = CreateProvider(out var repository);
-        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Бета", null, 30, true));
-        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Гамма", null, 90, true));
-        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Альфа", null, 15, true));
-        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Вега", null, 15, true));
-        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Скрытый", null, 15, false));
+        repository.Add("Бета", null, 30);
+        repository.Add("Гамма", null, 90);
+        repository.Add("Альфа", null, 15);
+        repository.Add("Вега", null, 15);
+        repository.Add("Скрытый", null, 15, isActive: false);
 
         var service = provider.GetRequiredService<IMeetingTypeService>();
 

@@ -21,6 +21,7 @@
 - Направление зависимостей — только `Api → Bll → Dal`. `Dal` не знает `Bll` и `Api`; `Bll` не ссылается на `Api`; `Api` не ссылается на `Dal`.
 - `Bll.Booking` = `{ Id, MeetingTypeId, Start, End, Name, Email }`; `End` вычисляет маппер из `durationMinutes` типа, названия типа в модели нет (ADR 0013). `Dal.BookingRecord` хранит `Start` и `MeetingTypeId`, без `End`.
 - Все три набора — `record` с `init`; DAL обновляет значение через `ConcurrentDictionary.AddOrUpdate`, наружу отдаёт `IReadOnlyList<>`. `IsActive` есть в `Dal` и `Bll` (фильтр активных — правило BLL) и отсутствует в публичном `MeetingTypeResponse`; `description` в BLL — `string?`, в JSON ключ опускается.
+- Механизм DAL уточнён в ADR 0017: `Add` назначает идентификатор, оба репозитория используют общий `lock` + снимок вместо `ConcurrentDictionary`; правило уникальности названия переехало в BLL.
 - Вход BLL — command-модели (`CreateMeetingTypeCommand`, `CreateBookingCommand`), `Api` мапит request → command.
 
 ### Маппинг

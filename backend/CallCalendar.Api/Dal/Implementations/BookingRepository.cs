@@ -1,5 +1,3 @@
-using System.Collections.Concurrent;
-
 using CallCalendar.Dal.Abstractions;
 using CallCalendar.Dal.Models;
 
@@ -7,15 +5,27 @@ namespace CallCalendar.Dal.Implementations;
 
 internal sealed class BookingRepository : IBookingRepository
 {
-    private readonly ConcurrentDictionary<Guid, BookingRecord> _records = new();
+    private readonly object _gate = new();
+    private readonly List<BookingRecord> _records = [];
+    private IReadOnlyList<BookingRecord>? _snapshot;
 
     public IReadOnlyList<BookingRecord> List()
     {
-        return _records.Values.ToArray();
+        lock (_gate)
+        {
+            return _snapshot ??= Array.AsReadOnly(_records.ToArray());
+        }
     }
 
-    public void Add(BookingRecord record)
+    public BookingRecord Add(Guid meetingTypeId, DateTimeOffset start, string name, string email)
     {
-        _records[record.Id] = record;
+        lock (_gate)
+        {
+            var record = new BookingRecord(Guid.NewGuid(), meetingTypeId, start, name, email);
+
+            _records.Add(record);
+            _snapshot = null;
+            return record;
+        }
     }
 }

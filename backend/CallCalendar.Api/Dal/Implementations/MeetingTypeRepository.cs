@@ -17,25 +17,24 @@ internal sealed class MeetingTypeRepository : IMeetingTypeRepository
         }
     }
 
-    public bool TryAdd(MeetingTypeRecord record)
+    public MeetingTypeRecord Add(
+        string title,
+        string? description,
+        int durationMinutes,
+        bool isActive = true)
     {
         lock (_gate)
         {
-            var title = record.Title.Trim();
-            var duplicateExists = _records.Any(
-                existing => string.Equals(
-                    existing.Title.Trim(),
-                    title,
-                    StringComparison.OrdinalIgnoreCase));
-
-            if (duplicateExists)
-            {
-                return false;
-            }
+            var record = new MeetingTypeRecord(
+                Guid.NewGuid(),
+                title,
+                description,
+                durationMinutes,
+                isActive);
 
             _records.Add(record);
             _snapshot = null;
-            return true;
+            return record;
         }
     }
 }
