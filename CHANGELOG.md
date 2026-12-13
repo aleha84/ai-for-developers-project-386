@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/aleha84/ai-for-developers-project-386/compare/v0.3.0...v0.4.0) (2026-12-13)
+
+
+### Features
+
+* упаковать приложение в Docker и подготовить деплой на Render ([eaa5b43](https://github.com/aleha84/ai-for-developers-project-386/commit/eaa5b43b045db2154572f66d8219947cc1675ae1))
+
+
+### Bug Fixes
+
+* обновить coverlet до 10.1.1 ([c3fb54c](https://github.com/aleha84/ai-for-developers-project-386/commit/c3fb54c253454399cb469a420e4772ceb388af4c))
+
 ## [0.3.0](https://github.com/aleha84/ai-for-developers-project-386/compare/v0.2.0...v0.3.0) (2026-12-13)
 
 
