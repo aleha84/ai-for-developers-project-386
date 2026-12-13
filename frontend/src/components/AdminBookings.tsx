@@ -117,6 +117,10 @@ export function AdminBookings({ catalog }: { catalog: MeetingType[] | null }) {
     setReloadKey((key) => key + 1)
   }, [])
 
+  // ADR 0013: состояние пересчитывается при рендере и по кнопке «Обновить».
+  // Oxlint `react/purity` запрещает читать часы в рендере, поэтому «сейчас»
+  // берётся из момента загрузки ответа: при каждом fetch, в том числе по
+  // «Обновить», снимок обновляется вместе с данными.
   const now = state.status === 'ready' ? state.loadedAt : 0
   const items = state.status === 'ready' ? state.items : []
   const upcomingItems = items

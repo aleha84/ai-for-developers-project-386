@@ -4,11 +4,12 @@ import {
   type CreateMeetingTypeRequestDurationMinutes,
   type MeetingType,
 } from '../api/generated/call-calendar'
+import { partitionFieldErrors, problemDetail } from '../lib/problemDetails'
+import { waitForMinimumSubmit } from '../lib/submission'
 
 const DURATIONS = [15, 30, 45, 60, 90] as const
 const MAX_TITLE_LENGTH = 100
 const MAX_DESCRIPTION_LENGTH = 500
-const MINIMUM_SUBMIT_MS = 500
 
 const FIELD_MESSAGES = {
   title: 'Название: от 3 до 100 символов.',
@@ -47,20 +48,6 @@ function validate(
   }
 
   return errors
-}
-
-function waitForMinimumSubmit(startedAt: number) {
-  const remaining = MINIMUM_SUBMIT_MS - (Date.now() - startedAt)
-
-  return remaining > 0
-    ? new Promise((resolve) => setTimeout(resolve, remaining))
-    : Promise.resolve()
-}
-
-function problemDetail(data: { detail?: string }) {
-  const detail = data.detail?.trim()
-
-  return detail ? detail : undefined
 }
 
 export function CreateMeetingTypeForm({
@@ -148,16 +135,11 @@ export function CreateMeetingTypeForm({
         'errors' in response.data &&
         response.data.errors
       ) {
-        const nextFieldErrors: FieldErrors = {}
-        const generalMessages: string[] = []
-
-        for (const error of response.data.errors) {
-          if (error.field && error.field in FIELD_MESSAGES) {
-            nextFieldErrors[error.field as FieldName] = error.message
-          } else {
-            generalMessages.push(error.message)
-          }
-        }
+        const { fieldErrors: nextFieldErrors, generalMessages } =
+          partitionFieldErrors(
+            response.data.errors,
+            (field): field is FieldName => field in FIELD_MESSAGES,
+          )
 
         setFieldErrors(nextFieldErrors)
 

@@ -1,34 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  listMeetingTypes,
-  type MeetingType,
-  type listMeetingTypesResponse,
-} from '../api/generated/call-calendar'
+import type { MeetingType } from '../api/generated/call-calendar'
 import { AdminBookings } from '../components/AdminBookings'
 import { CreateMeetingTypeForm } from '../components/CreateMeetingTypeForm'
-
-type CatalogState =
-  | { status: 'loading' }
-  | { status: 'ready'; items: MeetingType[] }
-  | { status: 'error' }
-
-function formatDuration(minutes: number) {
-  return `${minutes} минут`
-}
-
-function toCatalogState(response: listMeetingTypesResponse): CatalogState {
-  return response.status === 200
-    ? { status: 'ready', items: response.data }
-    : { status: 'error' }
-}
-
-async function loadCatalogState(): Promise<CatalogState> {
-  try {
-    return toCatalogState(await listMeetingTypes())
-  } catch {
-    return { status: 'error' }
-  }
-}
+import {
+  formatDuration,
+  loadCatalogState,
+  type CatalogState,
+} from '../lib/catalog'
 
 export function AdminPage() {
   const [state, setState] = useState<CatalogState>({ status: 'loading' })
