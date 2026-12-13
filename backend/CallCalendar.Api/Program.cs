@@ -10,6 +10,18 @@ using Microsoft.Extensions.Logging;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(port))
+{
+    if (!int.TryParse(port, out var parsedPort) || parsedPort is < 1 or > 65535)
+    {
+        throw new InvalidOperationException(
+            $"PORT must be an integer between 1 and 65535, got '{port}'.");
+    }
+
+    builder.WebHost.UseUrls($"http://0.0.0.0:{parsedPort}");
+}
+
 builder.Logging.ClearProviders();
 builder.Logging.AddSimpleConsole(options =>
 {
@@ -36,7 +48,10 @@ builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadReq
 
 var app = builder.Build();
 
-ApplicationLog.Starting(app.Logger, app.Environment.EnvironmentName);
+ApplicationLog.Starting(
+    app.Logger,
+    app.Environment.EnvironmentName,
+    string.IsNullOrWhiteSpace(port) ? "default" : port);
 
 app.Lifetime.ApplicationStarted.Register(() =>
 {
@@ -53,6 +68,9 @@ app.UseForwardedHeaders();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.UseMiddleware<SpaFallbackMiddleware>();
 
 app.MapHealthEndpoints();
 app.MapMeetingTypeEndpoints();

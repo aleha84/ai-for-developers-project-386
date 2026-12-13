@@ -1,0 +1,54 @@
+name: Docker
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+
+      - name: Build image
+        run: docker build --tag call-calendar .
+
+      - name: Run container on PORT
+        run: docker run --detach --name call-calendar --env PORT=9090 --publish 9090:9090 call-calendar
+
+      - name: Wait for health
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error http://127.0.0.1:9090/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs call-calendar || true
+          exit 1
+
+      - name: Check SPA and API fallback
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:9090/ | grep -q 'id="root"'
+          curl --fail --silent --show-error http://127.0.0.1:9090/admin | grep -q 'id="root"'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:9090/api/unknown)" = "404"
+          curl --silent --show-error http://127.0.0.1:9090/api/unknown | grep -q 'not_found'
+
+      - name: Run deployment smoke
+        run: node scripts/smoke-deployed.mjs http://127.0.0.1:9090
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs call-calendar || true
+
+      - name: Remove container
+        if: always()
+        run: docker rm --force call-calendar || true

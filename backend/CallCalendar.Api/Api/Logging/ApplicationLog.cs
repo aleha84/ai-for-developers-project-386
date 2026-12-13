@@ -8,8 +8,8 @@ internal static partial class ApplicationLog
     [LoggerMessage(
         EventId = 1101,
         Level = LogLevel.Information,
-        Message = "Call calendar starting: environment {Environment}, storage in-memory (empty after restart)")]
-    public static partial void Starting(ILogger logger, string environment);
+        Message = "Call calendar starting: environment {Environment}, port {Port}, storage in-memory (empty after restart)")]
+    public static partial void Starting(ILogger logger, string environment, string port);
 
     [LoggerMessage(
         EventId = 1103,

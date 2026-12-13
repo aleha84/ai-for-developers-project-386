@@ -1,0 +1,26 @@
+.git
+.github
+.agents
+.vscode
+docs
+contract
+
+backend/CallCalendar.Api.Tests
+**/bin
+**/obj
+**/coverage
+
+**/node_modules
+frontend/dist
+frontend/playwright-report
+frontend/test-results
+frontend/e2e
+frontend/playwright.config.ts
+
+.env
+.env.*
+*.log
+
+Step*.md
+input.txt
+Каркас приложения.md

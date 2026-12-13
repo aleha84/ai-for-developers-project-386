@@ -24,13 +24,6 @@ internal sealed partial class RequestLoggingMiddleware(
         var query = context.Request.QueryString.Value ?? string.Empty;
         var clientIp = ResolveClientIp(context);
         var traceId = Activity.Current?.TraceId.ToHexString() ?? context.TraceIdentifier;
-        var requestId = context.TraceIdentifier;
-
-        using var scope = logger.BeginScope(new Dictionary<string, object?>
-        {
-            ["traceId"] = traceId,
-            ["requestId"] = requestId,
-        });
 
         if (isInfrastructure)
         {

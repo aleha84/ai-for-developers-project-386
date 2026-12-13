@@ -3,5 +3,13 @@
   "compaction": {
     "auto": true,
     "keep": { "tokens": 20000 }
+  },
+  "mcp": {
+    "servers": {
+      "render": {
+        "type": "remote",
+        "url": "https://mcp.render.com/mcp"
+      }
+    }
   }
 }

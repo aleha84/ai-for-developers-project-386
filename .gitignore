@@ -22,6 +22,11 @@ tsp-output/
 .idea/
 .vscode/
 
+# Local secrets
+.env
+.env.*
+!.env.example
+
 # Course materials
 Step*-*.md
 input.txt
