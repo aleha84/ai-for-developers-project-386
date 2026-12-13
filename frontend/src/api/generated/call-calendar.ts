@@ -15,9 +15,41 @@ export interface AvailabilitySlot {
 }
 
 /**
+ * A booking created by a guest.
+ */
+export interface BookingResponse {
+  /** Server-assigned identifier. */
+  id: string;
+  /** Selected meeting type identifier. */
+  meetingTypeId: string;
+  /** Booking start moment in UTC. */
+  start: string;
+  /** Booking end moment in UTC, computed from the current meeting type duration. */
+  end: string;
+  /** Guest name. */
+  name: string;
+  /** Guest email. */
+  email: string;
+}
+
+/**
  * Booking window: 14 Moscow calendar days in ascending order, the first one is today.
  */
 export type BookingWindow = string[];
+
+/**
+ * Request body for creating a booking.
+ */
+export interface CreateBookingRequest {
+  /** Selected meeting type identifier. */
+  typeId: string;
+  /** Booking start moment with an explicit offset. */
+  start: string;
+  /** Guest name, trimmed to 2-100 characters. */
+  name: string;
+  /** Guest email, trimmed to at most 200 characters. */
+  email: string;
+}
 
 /**
  * Meeting duration in minutes.
@@ -112,6 +144,11 @@ export interface MeetingType {
 }
 
 /**
+ * The selected meeting type was deleted while the guest was choosing.
+ */
+export type MeetingTypeDeletedProblemDetails = ProblemDetails;
+
+/**
  * The requested meeting type does not exist or is not active.
  */
 export type MeetingTypeNotFoundProblemDetails = ProblemDetails;
@@ -130,6 +167,11 @@ export interface ProblemError {
   /** Human-readable message. */
   message: string;
 }
+
+/**
+ * The selected slot is no longer available.
+ */
+export type SlotUnavailableProblemDetails = ProblemDetails;
 
 /**
  * The request content type is not supported.
@@ -168,6 +210,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   }
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
+
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
 
 export type createMeetingTypeResponse201 = {
   data: MeetingType
@@ -219,9 +267,7 @@ export const createMeetingType = async (createMeetingTypeRequest: CreateMeetingT
   const res = await fetch(getCreateMeetingTypeUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createMeetingTypeRequest)
+    ...jsonRequestOptions('POST', createMeetingTypeRequest, options?.headers)
   }
 )
 
@@ -347,6 +393,69 @@ export const getBookingWindow = async ( options?: RequestInit): Promise<getBooki
 
   const data: getBookingWindowResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as getBookingWindowResponse
+}
+
+
+
+export type createBookingResponse201 = {
+  data: BookingResponse
+  status: 201
+}
+
+export type createBookingResponse400 = {
+  data: ValidationProblemDetails | InvalidRequestProblemDetails
+  status: 400
+}
+
+export type createBookingResponse409 = {
+  data: MeetingTypeDeletedProblemDetails | SlotUnavailableProblemDetails
+  status: 409
+}
+
+export type createBookingResponse415 = {
+  data: UnsupportedMediaTypeProblemDetails
+  status: 415
+}
+
+export type createBookingResponse500 = {
+  data: InternalErrorProblemDetails
+  status: 500
+}
+
+export type createBookingResponseSuccess = (createBookingResponse201) & {
+  headers: Headers;
+};
+export type createBookingResponseError = (createBookingResponse400 | createBookingResponse409 | createBookingResponse415 | createBookingResponse500) & {
+  headers: Headers;
+};
+
+export type createBookingResponse = (createBookingResponseSuccess | createBookingResponseError)
+
+export const getCreateBookingUrl = () => {
+
+
+
+
+  return `/api/bookings`
+}
+
+/**
+ * Create a booking for the selected meeting type and slot.
+ */
+export const createBooking = async (createBookingRequest: CreateBookingRequest, options?: RequestInit): Promise<createBookingResponse> => {
+
+  const res = await fetch(getCreateBookingUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createBookingRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createBookingResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as createBookingResponse
 }
 
 
