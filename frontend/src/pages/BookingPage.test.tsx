@@ -1,22 +1,34 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  getAvailability,
   getBookingWindow,
   listMeetingTypes,
+  type AvailabilitySlot,
   type MeetingType,
+  type getAvailabilityResponse,
   type getBookingWindowResponse,
   type listMeetingTypesResponse,
 } from '../api/generated/call-calendar'
 import { BookingPage } from './BookingPage'
 
+const timeZoneState = vi.hoisted(() => ({ browser: 'Europe/Moscow' }))
+
+vi.mock('../lib/time', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/time')>()
+  return { ...actual, browserTimeZone: () => timeZoneState.browser }
+})
+
 vi.mock('../api/generated/call-calendar', () => ({
+  getAvailability: vi.fn(),
   getBookingWindow: vi.fn(),
   listMeetingTypes: vi.fn(),
 }))
 
 const mockedListMeetingTypes = vi.mocked(listMeetingTypes)
 const mockedGetBookingWindow = vi.mocked(getBookingWindow)
+const mockedGetAvailability = vi.mocked(getAvailability)
 
 const consultation: MeetingType = {
   id: '0b2c5f1e-1a2b-4c3d-8e9f-0123456789ab',
@@ -98,6 +110,53 @@ function windowErrorResponse(): getBookingWindowResponse {
   }
 }
 
+const daySlots: AvailabilitySlot[] = [
+  { start: '2026-12-20T07:00:00Z', end: '2026-12-20T07:30:00Z' },
+  { start: '2026-12-20T07:30:00Z', end: '2026-12-20T08:00:00Z' },
+]
+
+function availabilityResponse(
+  slots: AvailabilitySlot[],
+): getAvailabilityResponse {
+  return {
+    data: slots,
+    status: 200,
+    headers: new Headers(),
+  }
+}
+
+function availabilityErrorResponse(): getAvailabilityResponse {
+  return {
+    data: {
+      type: '/problems/internal_error',
+      title: 'Внутренняя ошибка сервера',
+      status: 500,
+      detail: 'Произошла непредвиденная ошибка.',
+      instance: '/api/availability',
+      traceId: '0123456789abcdef0123456789abcdef',
+      code: 'internal_error',
+    },
+    status: 500,
+    headers: new Headers(),
+  }
+}
+
+function availabilityNotFoundResponse(): getAvailabilityResponse {
+  return {
+    data: {
+      type: '/problems/meeting_type_not_found',
+      title: 'Тип встречи не найден',
+      status: 404,
+      detail: 'Тип встречи не найден или больше не доступен.',
+      instance: '/api/availability',
+      traceId: '0123456789abcdef0123456789abcdef',
+      code: 'meeting_type_not_found',
+    },
+    status: 404,
+    headers: new Headers(),
+  }
+}
+
 async function selectMeetingType(
   user: ReturnType<typeof userEvent.setup>,
   name = /Консультация/,
@@ -106,10 +165,12 @@ async function selectMeetingType(
 }
 
 beforeEach(() => {
+  timeZoneState.browser = 'Europe/Moscow'
   mockedListMeetingTypes.mockResolvedValue(
     catalogResponse([consultation, interview]),
   )
   mockedGetBookingWindow.mockResolvedValue(windowResponse())
+  mockedGetAvailability.mockResolvedValue(availabilityResponse([]))
 })
 
 afterEach(() => {
@@ -344,5 +405,237 @@ describe('страница записи: календарь гостя', () => {
       await screen.findByRole('heading', { name: 'Декабрь 2026' }),
     ).toBeInTheDocument()
     expect(mockedGetBookingWindow).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('страница записи: слоты выбранного дня', () => {
+  it('запрашивает слоты по выбранному типу и дате и показывает московские диапазоны', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+
+    expect(
+      await screen.findByRole('button', { name: '10:00–10:30' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '10:30–11:00' }),
+    ).toBeInTheDocument()
+    expect(mockedGetAvailability).toHaveBeenCalledWith({
+      meetingTypeId: consultation.id,
+      date: '2026-12-20',
+    })
+  })
+
+  it('не показывает подсказку локального времени, когда зона браузера совпадает с Москвой', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+
+    expect(
+      await screen.findByRole('button', { name: '10:00–10:30' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/по вашему времени/)).not.toBeInTheDocument()
+  })
+
+  it('показывает подсказку локального времени, когда зона браузера отличается от Москвы', async () => {
+    const user = userEvent.setup()
+    timeZoneState.browser = 'Europe/Berlin'
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+
+    expect(
+      await screen.findByRole('button', { name: /10:00–10:30/ }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('по вашему времени 08:00–08:30'),
+    ).toBeInTheDocument()
+  })
+
+  it('показывает одно сообщение на день без слотов', async () => {
+    const user = userEvent.setup()
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+
+    expect(
+      await screen.findByText(
+        'На этот день свободных слотов нет. Выберите другую дату.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('показывает скелетон, пока слоты не получены', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockImplementation(
+      () => new Promise<getAvailabilityResponse>(() => {}),
+    )
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+
+    expect(await screen.findByText('Загружаем слоты…')).toBeInTheDocument()
+  })
+
+  it('показывает ошибку слотов и повторяет их загрузку', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability
+      .mockResolvedValueOnce(availabilityErrorResponse())
+      .mockResolvedValueOnce(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Не удалось загрузить слоты.',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Повторить' }))
+
+    expect(
+      await screen.findByRole('button', { name: '10:00–10:30' }),
+    ).toBeInTheDocument()
+    expect(mockedGetAvailability).toHaveBeenCalledTimes(2)
+  })
+
+  it('перечитывает слоты при смене типа встречи', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+    await screen.findByRole('button', { name: '10:00–10:30' })
+
+    await user.click(screen.getByRole('button', { name: /Собеседование/ }))
+
+    await waitFor(() =>
+      expect(mockedGetAvailability).toHaveBeenLastCalledWith({
+        meetingTypeId: interview.id,
+        date: '2026-12-20',
+      }),
+    )
+  })
+
+  it('перечитывает слоты при смене даты', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+    await screen.findByRole('button', { name: '10:00–10:30' })
+
+    await user.click(screen.getByRole('button', { name: '25 декабря 2026' }))
+
+    await waitFor(() =>
+      expect(mockedGetAvailability).toHaveBeenLastCalledWith({
+        meetingTypeId: consultation.id,
+        date: '2026-12-25',
+      }),
+    )
+  })
+
+  it('перечитывает слоты при возврате фокуса в окно', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+    await screen.findByRole('button', { name: '10:00–10:30' })
+
+    window.dispatchEvent(new Event('focus'))
+
+    await waitFor(() => expect(mockedGetAvailability).toHaveBeenCalledTimes(2))
+  })
+
+  it('перечитывает слоты при возврате на вкладку', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+    await screen.findByRole('button', { name: '10:00–10:30' })
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    await waitFor(() => expect(mockedGetAvailability).toHaveBeenCalledTimes(2))
+  })
+
+  it('сохраняет выбранный слот, если он есть в новом ответе', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+
+    const slot = await screen.findByRole('button', { name: '10:00–10:30' })
+    await user.click(slot)
+    expect(slot).toHaveAttribute('aria-pressed', 'true')
+
+    window.dispatchEvent(new Event('focus'))
+
+    await waitFor(() => expect(mockedGetAvailability).toHaveBeenCalledTimes(2))
+    expect(
+      await screen.findByRole('button', { name: '10:00–10:30' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('сбрасывает выбранный слот, если его нет в новом ответе', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+
+    await user.click(
+      await screen.findByRole('button', { name: '10:00–10:30' }),
+    )
+
+    mockedGetAvailability.mockResolvedValue(
+      availabilityResponse([daySlots[1]]),
+    )
+    window.dispatchEvent(new Event('focus'))
+
+    await waitFor(() => expect(mockedGetAvailability).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: '10:00–10:30' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(
+      screen.getByRole('button', { name: '10:30–11:00' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('перечитывает каталог и сбрасывает выбор, когда тип перестал быть доступен', async () => {
+    const user = userEvent.setup()
+    mockedListMeetingTypes
+      .mockResolvedValueOnce(catalogResponse([consultation, interview]))
+      .mockResolvedValueOnce(catalogResponse([interview]))
+    mockedGetAvailability.mockResolvedValue(availabilityNotFoundResponse())
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+
+    expect(
+      await screen.findByText(
+        'Тип встречи больше не доступен. Выберите другой.',
+      ),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(mockedListMeetingTypes).toHaveBeenCalledTimes(2))
+    expect(
+      screen.queryByRole('heading', { name: 'Календарь гостя' }),
+    ).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: /Собеседование/ }),
+    ).toHaveAttribute('aria-pressed', 'false')
   })
 })
