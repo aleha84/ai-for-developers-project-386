@@ -109,7 +109,8 @@
 Ориентировочные маршруты:
 
 - `GET /api/meeting-types` — активные типы;
-- `GET /api/availability?meetingTypeId=...&from=...&to=...` — дни и свободные слоты;
+- `GET /api/booking-window` — 14 московских календарных дат окна записи, первая — сегодня;
+- `GET /api/availability?meetingTypeId=...&date=YYYY-MM-DD` — свободные слоты одного дня;
 - `POST /api/bookings` — создать запись;
 - `GET /api/bookings?scope=upcoming|past` — публичный список;
 - `GET/POST /api/admin/meeting-types`, `GET/PUT/DELETE /api/admin/meeting-types/{id}` — CRUD;

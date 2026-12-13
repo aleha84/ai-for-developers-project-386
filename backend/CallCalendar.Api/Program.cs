@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Routing;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddBll();
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddProblemDetails(options =>
 {
     options.CustomizeProblemDetails = ProblemEnvelope.Customize;
@@ -20,6 +21,7 @@ app.UseStatusCodePages();
 
 app.MapHealthEndpoints();
 app.MapMeetingTypeEndpoints();
+app.MapBookingWindowEndpoints();
 
 app.Run();
 

@@ -5,6 +5,11 @@
  * OpenAPI spec version: 0.1.0
  */
 /**
+ * Booking window: 14 Moscow calendar days in ascending order, the first one is today.
+ */
+export type BookingWindow = string[];
+
+/**
  * Meeting duration in minutes.
  */
 export type CreateMeetingTypeRequestDurationMinutes = typeof CreateMeetingTypeRequestDurationMinutes[keyof typeof CreateMeetingTypeRequestDurationMinutes];
@@ -205,6 +210,56 @@ export const createMeetingType = async (createMeetingTypeRequest: CreateMeetingT
 
   const data: createMeetingTypeResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as createMeetingTypeResponse
+}
+
+
+
+export type getBookingWindowResponse200 = {
+  data: BookingWindow
+  status: 200
+}
+
+export type getBookingWindowResponse500 = {
+  data: InternalErrorProblemDetails
+  status: 500
+}
+
+export type getBookingWindowResponseSuccess = (getBookingWindowResponse200) & {
+  headers: Headers;
+};
+export type getBookingWindowResponseError = (getBookingWindowResponse500) & {
+  headers: Headers;
+};
+
+export type getBookingWindowResponse = (getBookingWindowResponseSuccess | getBookingWindowResponseError)
+
+export const getGetBookingWindowUrl = () => {
+
+
+
+
+  return `/api/booking-window`
+}
+
+/**
+ * Get the booking window: 14 Moscow calendar days, the first one is today.
+ */
+export const getBookingWindow = async ( options?: RequestInit): Promise<getBookingWindowResponse> => {
+
+  const res = await fetch(getGetBookingWindowUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getBookingWindowResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getBookingWindowResponse
 }
 
 
