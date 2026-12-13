@@ -21,13 +21,13 @@ public static class BookingEndpoints
                     IBookingService service,
                     HttpContext context) =>
                 {
-                    var command = CreateBookingRequestValidator.Validate(request, out var errors);
-                    if (command is null)
+                    var errors = CreateBookingRequestValidator.Validate(request);
+                    if (errors.Count > 0)
                     {
                         return ProblemResult.Validation(context, errors);
                     }
 
-                    var result = service.CreateBooking(command);
+                    var result = service.CreateBooking(request.ToCommand());
                     if (!result.Success)
                     {
                         return result.ToProblemResult(context);

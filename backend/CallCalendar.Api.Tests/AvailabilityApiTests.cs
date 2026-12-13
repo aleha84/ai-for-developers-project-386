@@ -12,8 +12,10 @@ namespace CallCalendar.Api.Tests;
 public sealed class AvailabilityApiTests
 {
     private const string AvailabilityPath = "/api/availability";
+    private const string BookingWindowPath = "/api/booking-window";
     private const string Monday = "2026-12-14";
-    private const string LastWindowDay = "2026-12-25";
+    private const string LastWorkingDayInWindow = "2026-12-25";
+    private const string LastWindowDay = "2026-12-26";
     private static readonly DateTimeOffset WindowStartMorning = new(
         2026,
         12,
@@ -51,7 +53,7 @@ public sealed class AvailabilityApiTests
     [Theory]
     [InlineData("2026-12-19")]
     [InlineData("2026-12-20")]
-    public async Task GetAvailabilityReturnsEmptyListForWeekend(string date)
+    public async Task GetAvailabilityReturnsEmptyListForWeekendInsideWindow(string date)
     {
         using var factory = new FixedTimeFactory(WindowStartMorning);
         var typeId = SeedMeetingType(factory, 30);
@@ -63,9 +65,9 @@ public sealed class AvailabilityApiTests
     }
 
     [Theory]
-    [InlineData("2026-12-12")]
-    [InlineData("2026-12-27")]
-    public async Task GetAvailabilityReturnsEmptyListForDateOutsideWindow(string date)
+    [InlineData("2026-12-11")] // Friday before the window.
+    [InlineData("2026-12-28")] // Monday after the last window day.
+    public async Task GetAvailabilityReturnsEmptyListForWorkingDayOutsideWindow(string date)
     {
         using var factory = new FixedTimeFactory(WindowStartMorning);
         var typeId = SeedMeetingType(factory, 30);
@@ -77,15 +79,35 @@ public sealed class AvailabilityApiTests
     }
 
     [Fact]
-    public async Task GetAvailabilityKeepsLastWindowDayInWindow()
+    public async Task GetAvailabilityKeepsLastWorkingDayInWindow()
     {
         using var factory = new FixedTimeFactory(WindowStartMorning);
         var typeId = SeedMeetingType(factory, 30);
         using var client = factory.CreateClient();
 
-        var slots = await GetSlotsAsync(client, typeId, LastWindowDay);
+        var slots = await GetSlotsAsync(client, typeId, LastWorkingDayInWindow);
 
         Assert.NotEmpty(slots);
+    }
+
+    [Fact]
+    public async Task GetAvailabilityReturnsEmptyListForLastWindowDayBecauseItIsWeekend()
+    {
+        using var factory = new FixedTimeFactory(WindowStartMorning);
+        var typeId = SeedMeetingType(factory, 30);
+        using var client = factory.CreateClient();
+
+        var window = await GetWindowAsync(client);
+        var lastWindowDay = window[^1];
+
+        Assert.Equal(LastWindowDay, lastWindowDay);
+        Assert.Equal(
+            DayOfWeek.Saturday,
+            DateOnly.ParseExact(lastWindowDay, "yyyy-MM-dd", CultureInfo.InvariantCulture).DayOfWeek);
+
+        var slots = await GetSlotsAsync(client, typeId, lastWindowDay);
+
+        Assert.Empty(slots);
     }
 
     [Theory]
@@ -352,6 +374,19 @@ public sealed class AvailabilityApiTests
             .ToArray();
     }
 
+    private static async Task<IReadOnlyList<string>> GetWindowAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync(BookingWindowPath);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return body.RootElement
+            .EnumerateArray()
+            .Select(item => item.GetString()!)
+            .ToArray();
+    }
+
     private static string ExpectedEnd(string start, int durationMinutes)
     {
         var moment = DateTimeOffset.Parse(start, CultureInfo.InvariantCulture)
@@ -392,6 +427,7 @@ public sealed class AvailabilityApiTests
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = body.RootElement;
         Assert.Equal("meeting_type_not_found", root.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("detail").GetString()));
         Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("traceId").GetString()));
     }
 

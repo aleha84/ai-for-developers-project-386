@@ -1,4 +1,6 @@
-namespace CallCalendar.Bll.Models;
+using CallCalendar.Bll.Models;
+
+namespace CallCalendar.Bll.Rules;
 
 /// <summary>Slot grid, booking window and occupancy rules (ADR 0009).</summary>
 public static class AvailabilityRules
@@ -40,7 +42,7 @@ public static class AvailabilityRules
                 continue;
             }
 
-            if (busyIntervals.Any(busy => start < busy.End && busy.Start < end))
+            if (IsOccupied(start, end, busyIntervals))
             {
                 continue;
             }
@@ -63,7 +65,7 @@ public static class AvailabilityRules
         int durationMinutes,
         DateTimeOffset now)
     {
-        var date = MoscowDate(start);
+        var date = BookingWindowRules.MoscowDate(start);
         if (!IsBookableDay(date, now))
         {
             return false;
@@ -78,6 +80,21 @@ public static class AvailabilityRules
             && start.AddMinutes(durationMinutes) <= dayEnd;
     }
 
+    /// <summary>
+    /// Whether an interval overlaps one of the occupied half-open intervals.
+    /// Back-to-back meetings do not overlap: a neighbour's <c>end</c> may equal <paramref name="start"/>.
+    /// </summary>
+    /// <param name="start">Candidate start moment.</param>
+    /// <param name="end">Candidate end moment.</param>
+    /// <param name="busyIntervals">Occupied intervals snapshot.</param>
+    public static bool IsOccupied(
+        DateTimeOffset start,
+        DateTimeOffset end,
+        IReadOnlyList<BusyInterval> busyIntervals)
+    {
+        return busyIntervals.Any(busy => start < busy.End && busy.Start < end);
+    }
+
     private static bool IsBookableDay(DateOnly date, DateTimeOffset now)
     {
         if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
@@ -85,16 +102,10 @@ public static class AvailabilityRules
             return false;
         }
 
-        var today = MoscowDate(now);
+        var today = BookingWindowRules.MoscowDate(now);
         var lastWindowDay = today.AddDays(BookingWindowRules.LengthInDays - 1);
 
         return date >= today && date <= lastWindowDay;
-    }
-
-    private static DateOnly MoscowDate(DateTimeOffset moment)
-    {
-        return DateOnly.FromDateTime(
-            TimeZoneInfo.ConvertTime(moment, BookingWindowRules.TimeZone).DateTime);
     }
 
     private static DateTimeOffset AtMoscow(DateOnly date, TimeOnly time)

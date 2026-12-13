@@ -1,4 +1,4 @@
-using CallCalendar.Bll.Models;
+using CallCalendar.Bll.Rules;
 
 namespace CallCalendar.Texts;
 

@@ -1,6 +1,7 @@
 using CallCalendar.Bll.Abstractions;
 using CallCalendar.Bll.Mappings;
 using CallCalendar.Bll.Models;
+using CallCalendar.Bll.Rules;
 using CallCalendar.Dal.Abstractions;
 
 namespace CallCalendar.Bll.Implementations;
@@ -19,9 +20,7 @@ internal sealed class AvailabilityService(
 
         if (meetingType is not { IsActive: true })
         {
-            return Result.Failure<IReadOnlyList<AvailabilitySlot>>(
-                "meeting_type_not_found",
-                "Тип встречи не найден или больше не доступен.");
+            return Result.Failure<IReadOnlyList<AvailabilitySlot>>("meeting_type_not_found");
         }
 
         var busyIntervals = bookingRepository.List().ToBusyIntervals(meetingTypes);
