@@ -1,11 +1,14 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createMeetingType,
+  listAdminBookings,
   listMeetingTypes,
+  type BookingResponse,
   type MeetingType,
   type createMeetingTypeResponse,
+  type listAdminBookingsResponse,
   type listMeetingTypesResponse,
 } from '../api/generated/call-calendar'
 import { AdminPage } from './AdminPage'
@@ -13,10 +16,12 @@ import { AdminPage } from './AdminPage'
 vi.mock('../api/generated/call-calendar', () => ({
   listMeetingTypes: vi.fn(),
   createMeetingType: vi.fn(),
+  listAdminBookings: vi.fn(),
 }))
 
 const mockedListMeetingTypes = vi.mocked(listMeetingTypes)
 const mockedCreateMeetingType = vi.mocked(createMeetingType)
+const mockedListAdminBookings = vi.mocked(listAdminBookings)
 
 const consultation: MeetingType = {
   id: '0b2c5f1e-1a2b-4c3d-8e9f-0123456789ab',
@@ -38,6 +43,21 @@ const FALLBACK_CREATE_ERROR = 'Не удалось создать тип вст�
 
 function catalogResponse(items: MeetingType[]): listMeetingTypesResponse {
   return { data: items, status: 200, headers: new Headers() }
+}
+
+function bookingsResponse(items: BookingResponse[]): listAdminBookingsResponse {
+  return { data: items, status: 200, headers: new Headers() }
+}
+
+function booking(
+  id: string,
+  meetingTypeId: string,
+  start: string,
+  end: string,
+  name: string,
+  email: string,
+): BookingResponse {
+  return { id, meetingTypeId, start, end, name, email }
 }
 
 function createdResponse(meetingType: MeetingType): createMeetingTypeResponse {
@@ -126,6 +146,7 @@ async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => {
   mockedListMeetingTypes.mockResolvedValue(catalogResponse([]))
   mockedCreateMeetingType.mockResolvedValue(createdResponse(consultation))
+  mockedListAdminBookings.mockResolvedValue(bookingsResponse([]))
 })
 
 afterEach(() => {
@@ -141,9 +162,7 @@ describe('кабинет владельца: список типов встре�
 
     render(<AdminPage />)
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Загружаем типы встреч…',
-    )
+    expect(screen.getByText('Загружаем типы встреч…')).toBeInTheDocument()
   })
 
   it('показывает типы в серверном порядке и обрезает описание до двух строк', async () => {
@@ -438,5 +457,276 @@ describe('кабинет владельца: форма создания тип�
     expect(
       screen.getByText('Тип встречи создан: Консультация'),
     ).toBeInTheDocument()
+  })
+})
+
+describe('кабинет владельца: записи', () => {
+  const NOW = new Date('2026-12-15T07:15:00Z')
+
+  const pastYesterday = booking(
+    '7f0f5c6e-0001-4c3d-8e9f-0123456789ab',
+    consultation.id,
+    '2026-12-14T07:00:00Z',
+    '2026-12-14T07:30:00Z',
+    'Анна',
+    'anna@example.com',
+  )
+  const pastTwoDaysAgo = booking(
+    '7f0f5c6e-0002-4c3d-8e9f-0123456789ab',
+    interview.id,
+    '2026-12-13T09:00:00Z',
+    '2026-12-13T10:00:00Z',
+    'Пётр',
+    'petr@example.com',
+  )
+  const current = booking(
+    '7f0f5c6e-0003-4c3d-8e9f-0123456789ab',
+    consultation.id,
+    '2026-12-15T07:00:00Z',
+    '2026-12-15T07:30:00Z',
+    'Иван',
+    'ivan@example.com',
+  )
+  const laterToday = booking(
+    '7f0f5c6e-0004-4c3d-8e9f-0123456789ab',
+    interview.id,
+    '2026-12-15T09:00:00Z',
+    '2026-12-15T10:00:00Z',
+    'Мария',
+    'maria@example.com',
+  )
+  const tomorrow = booking(
+    '7f0f5c6e-0005-4c3d-8e9f-0123456789ab',
+    consultation.id,
+    '2026-12-16T07:00:00Z',
+    '2026-12-16T07:30:00Z',
+    'Ольга',
+    'olga@example.com',
+  )
+  const dayAfterTomorrow = booking(
+    '7f0f5c6e-0006-4c3d-8e9f-0123456789ab',
+    consultation.id,
+    '2026-12-17T07:00:00Z',
+    '2026-12-17T07:45:00Z',
+    'Сергей',
+    'sergey@example.com',
+  )
+  const schedule = [
+    tomorrow,
+    pastYesterday,
+    dayAfterTomorrow,
+    current,
+    pastTwoDaysAgo,
+    laterToday,
+  ]
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+  })
+
+  function bookingsSection() {
+    return within(screen.getByRole('region', { name: 'Записи' }))
+  }
+
+  function guestNames() {
+    return bookingsSection()
+      .getAllByText(/^(Анна|Пётр|Иван|Мария|Ольга|Сергей)$/)
+      .map((element) => element.textContent)
+  }
+
+  async function renderSchedule() {
+    const user = userEvent.setup()
+    mockedListMeetingTypes.mockResolvedValue(catalogResponse([consultation, interview]))
+    mockedListAdminBookings.mockResolvedValue(bookingsResponse(schedule))
+
+    render(<AdminPage />)
+
+    await screen.findByRole('button', { name: 'Предстоящие · 4' })
+    return user
+  }
+
+  it('показывает загрузку, пока записи не получены', () => {
+    mockedListAdminBookings.mockImplementation(
+      () => new Promise<listAdminBookingsResponse>(() => {}),
+    )
+
+    render(<AdminPage />)
+
+    expect(screen.getByText('Загружаем записи…')).toBeInTheDocument()
+  })
+
+  it('делит записи на предстоящие и прошедшие по часам клиента', async () => {
+    const user = await renderSchedule()
+
+    expect(
+      screen.getByRole('button', { name: 'Предстоящие · 4' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('button', { name: 'Прошедшие · 2' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Иван')).toBeInTheDocument()
+    expect(screen.queryByText('Анна')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Прошедшие · 2' }))
+
+    expect(
+      screen.getByRole('button', { name: 'Прошедшие · 2' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Анна')).toBeInTheDocument()
+    expect(screen.queryByText('Иван')).not.toBeInTheDocument()
+  })
+
+  it('сортирует предстоящие по возрастанию, а прошедшие по убыванию', async () => {
+    const user = await renderSchedule()
+
+    expect(guestNames()).toEqual(['Иван', 'Мария', 'Ольга', 'Сергей'])
+
+    await user.click(screen.getByRole('button', { name: 'Прошедшие · 2' }))
+
+    expect(guestNames()).toEqual(['Анна', 'Пётр'])
+  })
+
+  it('подсвечивает и подписывает идущую сейчас встречу', async () => {
+    await renderSchedule()
+
+    const currentRow = screen.getByText('Иван').closest('li')
+    expect(currentRow).toHaveClass('booking-row--current')
+    expect(within(currentRow as HTMLElement).getByText('Идёт сейчас')).toBeInTheDocument()
+
+    const futureRow = screen.getByText('Мария').closest('li') as HTMLElement
+    expect(futureRow).not.toHaveClass('booking-row--current')
+    expect(within(futureRow).queryByText('Идёт сейчас')).not.toBeInTheDocument()
+  })
+
+  it('помечает и приглушает прошедшие встречи', async () => {
+    const user = await renderSchedule()
+
+    await user.click(screen.getByRole('button', { name: 'Прошедшие · 2' }))
+
+    const pastRow = screen.getByText('Анна').closest('li')
+    expect(pastRow).toHaveClass('booking-row--past')
+    expect(within(pastRow as HTMLElement).getByText('Прошла')).toBeInTheDocument()
+  })
+
+  it('группирует обе вкладки по московской дате', async () => {
+    const user = await renderSchedule()
+
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Сегодня' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Завтра' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'чт, 17 декабря' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Прошедшие · 2' }))
+
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'пн, 14 декабря' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'вс, 13 декабря' }),
+    ).toBeInTheDocument()
+  })
+
+  it('показывает время по Москве, тип встречи, имя и email ссылкой', async () => {
+    await renderSchedule()
+
+    const row = screen.getByText('Мария').closest('li') as HTMLElement
+
+    expect(within(row).getByText('12:00–13:00')).toBeInTheDocument()
+    expect(within(row).getByText('Собеседование')).toBeInTheDocument()
+    expect(
+      within(row).getByRole('link', { name: 'maria@example.com' }),
+    ).toHaveAttribute('href', 'mailto:maria@example.com')
+  })
+
+  it('показывает разные пустые состояния для обеих вкладок', async () => {
+    const user = userEvent.setup()
+
+    render(<AdminPage />)
+
+    expect(
+      await screen.findByText(
+        'Предстоящих записей нет. Записи появятся здесь, когда гость забронирует время.',
+      ),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Прошедшие · 0' }))
+
+    expect(screen.getByText('Прошедших записей пока нет.')).toBeInTheDocument()
+  })
+
+  it('показывает ошибку списка записей и повторяет загрузку', async () => {
+    const user = userEvent.setup()
+    mockedListMeetingTypes.mockResolvedValue(catalogResponse([consultation]))
+    mockedListAdminBookings
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce(bookingsResponse([tomorrow]))
+
+    render(<AdminPage />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Не удалось загрузить записи.',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Повторить' }))
+
+    expect(await screen.findByText('Ольга')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('перечитывает список по кнопке «Обновить»', async () => {
+    const user = userEvent.setup()
+    mockedListMeetingTypes.mockResolvedValue(catalogResponse([consultation]))
+    mockedListAdminBookings
+      .mockResolvedValueOnce(bookingsResponse([]))
+      .mockResolvedValueOnce(bookingsResponse([tomorrow]))
+
+    render(<AdminPage />)
+
+    expect(
+      await screen.findByText(
+        'Предстоящих записей нет. Записи появятся здесь, когда гость забронирует время.',
+      ),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Обновить' }))
+
+    expect(await screen.findByText('Ольга')).toBeInTheDocument()
+    expect(mockedListAdminBookings).toHaveBeenCalledTimes(2)
+  })
+
+  it('показывает заглушку вместо недоступного типа встречи и не ломает список', async () => {
+    mockedListMeetingTypes.mockResolvedValue(catalogResponse([consultation]))
+    mockedListAdminBookings.mockResolvedValue(
+      bookingsResponse([
+        booking(
+          '7f0f5c6e-0007-4c3d-8e9f-0123456789ab',
+          'f0000000-0000-4000-8000-000000000000',
+          '2026-12-16T07:00:00Z',
+          '2026-12-16T07:30:00Z',
+          'Гость',
+          'guest@example.com',
+        ),
+        booking(
+          '7f0f5c6e-0008-4c3d-8e9f-0123456789ab',
+          consultation.id,
+          '2026-12-16T09:00:00Z',
+          '2026-12-16T09:30:00Z',
+          'Ольга',
+          'olga@example.com',
+        ),
+      ]),
+    )
+
+    render(<AdminPage />)
+
+    expect(await screen.findByText('Тип встречи недоступен')).toBeInTheDocument()
+    expect(bookingsSection().getByText('Консультация')).toBeInTheDocument()
+    expect(screen.getByText('Ольга')).toBeInTheDocument()
   })
 })

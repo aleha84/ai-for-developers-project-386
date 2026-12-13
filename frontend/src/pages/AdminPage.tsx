@@ -4,6 +4,7 @@ import {
   type MeetingType,
   type listMeetingTypesResponse,
 } from '../api/generated/call-calendar'
+import { AdminBookings } from '../components/AdminBookings'
 import { CreateMeetingTypeForm } from '../components/CreateMeetingTypeForm'
 
 type CatalogState =
@@ -152,6 +153,8 @@ export function AdminPage() {
           </ul>
         )}
       </section>
+
+      <AdminBookings catalog={state.status === 'ready' ? state.items : null} />
     </main>
   )
 }
