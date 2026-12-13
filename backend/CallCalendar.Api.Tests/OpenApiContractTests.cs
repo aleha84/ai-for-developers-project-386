@@ -21,6 +21,7 @@ public sealed class OpenApiContractTests
     private const string BookingWindowPath = "/api/booking-window";
     private const string AvailabilityPath = "/api/availability";
     private const string BookingsPath = "/api/bookings";
+    private const string AdminBookingsPath = "/api/admin/bookings";
     private static readonly DateTimeOffset AvailabilityClock = new(
         2026,
         12,
@@ -436,6 +437,62 @@ public sealed class OpenApiContractTests
             });
 
         await AssertMatchesContractAsync("post", BookingsPath, "500", response);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("internal_error", body.RootElement.GetProperty("code").GetString());
+        AssertMatchesTraceId(body.RootElement.GetProperty("traceId").GetString());
+    }
+
+    [Fact]
+    public async Task ListAdminBookingsMatchesOpenApiContract()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        var meetingTypes = factory.Services.GetRequiredService<IMeetingTypeRepository>();
+        var bookings = factory.Services.GetRequiredService<IBookingRepository>();
+        var record = new MeetingTypeRecord(
+            Guid.NewGuid(),
+            "Консультация",
+            null,
+            30,
+            true);
+        meetingTypes.TryAdd(record);
+        bookings.Add(new BookingRecord(
+            Guid.NewGuid(),
+            record.Id,
+            new DateTimeOffset(2026, 12, 14, 7, 0, 0, TimeSpan.Zero),
+            "Иван",
+            "ivan@example.com"));
+
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync(AdminBookingsPath);
+
+        await AssertMatchesContractAsync("get", AdminBookingsPath, "200", response);
+    }
+
+    [Fact]
+    public async Task ListAdminBookingsEmptyCollectionMatchesOpenApiContract()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(AdminBookingsPath);
+
+        await AssertMatchesContractAsync("get", AdminBookingsPath, "200", response);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(JsonValueKind.Array, body.RootElement.ValueKind);
+        Assert.Empty(body.RootElement.EnumerateArray());
+    }
+
+    [Fact]
+    public async Task ListAdminBookingsUnexpectedErrorMatchesOpenApiContract()
+    {
+        using var factory = new ThrowingBookingServiceFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(AdminBookingsPath);
+
+        await AssertMatchesContractAsync("get", AdminBookingsPath, "500", response);
 
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal("internal_error", body.RootElement.GetProperty("code").GetString());

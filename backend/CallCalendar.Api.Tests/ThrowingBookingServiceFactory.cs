@@ -26,5 +26,10 @@ internal sealed class ThrowingBookingServiceFactory : WebApplicationFactory<Prog
         {
             throw new InvalidOperationException("boom");
         }
+
+        public IReadOnlyList<Booking> GetAllBookings()
+        {
+            throw new InvalidOperationException("boom");
+        }
     }
 }

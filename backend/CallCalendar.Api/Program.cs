@@ -24,6 +24,7 @@ app.MapMeetingTypeEndpoints();
 app.MapBookingWindowEndpoints();
 app.MapAvailabilityEndpoints();
 app.MapBookingEndpoints();
+app.MapAdminBookingEndpoints();
 
 app.Run();
 

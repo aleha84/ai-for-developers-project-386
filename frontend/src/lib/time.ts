@@ -21,6 +21,34 @@ export function formatDate(moment: string, timeZone: string): string {
   }).format(new Date(moment))
 }
 
+export function formatDateKey(
+  moment: string | number | Date,
+  timeZone: string,
+): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(moment))
+  const value = (type: 'year' | 'month' | 'day') =>
+    parts.find((part) => part.type === type)?.value ?? ''
+
+  return `${value('year')}-${value('month')}-${value('day')}`
+}
+
+export function formatWeekdayDate(
+  moment: string | number | Date,
+  timeZone: string,
+): string {
+  return new Intl.DateTimeFormat('ru-RU', {
+    timeZone,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date(moment))
+}
+
 function formatTime(moment: string, timeZone: string): string {
   return new Intl.DateTimeFormat('ru-RU', {
     timeZone,

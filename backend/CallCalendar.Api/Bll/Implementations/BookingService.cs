@@ -59,4 +59,12 @@ internal sealed class BookingService(
             return Result.Ok(record.ToDomain(meetingType.DurationMinutes));
         }
     }
+
+    public IReadOnlyList<Booking> GetAllBookings()
+    {
+        return bookingRepository.List()
+            .ToDomain(meetingTypeRepository.List())
+            .OrderBy(booking => booking.Start)
+            .ToArray();
+    }
 }
