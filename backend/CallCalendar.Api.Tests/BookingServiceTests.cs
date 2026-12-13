@@ -3,6 +3,7 @@ using CallCalendar.Bll.Abstractions;
 using CallCalendar.Dal.Abstractions;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CallCalendar.Api.Tests;
 
@@ -92,6 +93,7 @@ public sealed class BookingServiceTests
     {
         var services = new ServiceCollection();
         services.AddBll();
+        services.RemoveAll<TimeProvider>();
         services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
         var provider = services.BuildServiceProvider();
         meetingTypes = provider.GetRequiredService<IMeetingTypeRepository>();

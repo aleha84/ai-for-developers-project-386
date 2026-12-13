@@ -1,6 +1,7 @@
 using CallCalendar.Bll.Abstractions;
 using CallCalendar.Bll.Mappings;
 using CallCalendar.Bll.Models;
+using CallCalendar.Bll.Rules;
 using CallCalendar.Dal.Abstractions;
 using CallCalendar.Texts;
 
@@ -40,9 +41,7 @@ internal sealed class MeetingTypeService(IMeetingTypeRepository repository) : IM
 
             if (titleTaken)
             {
-                return Result.Failure<MeetingType>(
-                    "meeting_type_title_taken",
-                    "Тип встречи с таким названием уже существует.");
+                return Result.Failure<MeetingType>("meeting_type_title_taken");
             }
 
             var record = repository.Add(title, description, command.DurationMinutes);

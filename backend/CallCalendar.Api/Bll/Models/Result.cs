@@ -27,7 +27,7 @@ public sealed class Result<T>
     /// <summary>Operation payload, not <see langword="null"/> when <see cref="Success"/> is true.</summary>
     public T? Payload { get; }
 
-    /// <summary>Safe human-readable failure message.</summary>
+    /// <summary>Safe human-readable failure message; <see langword="null"/> when the API problem catalog owns the detail.</summary>
     public string? Message { get; }
 
     /// <summary>Machine-readable failure code.</summary>
@@ -50,6 +50,14 @@ public static class Result
     public static Result<T> Failure<T>(string errorCode, string message)
     {
         return new Result<T>(false, default, message, errorCode, null);
+    }
+
+    /// <summary>
+    /// Creates an expected failure whose guest-facing detail is owned by the API problem catalog.
+    /// </summary>
+    public static Result<T> Failure<T>(string errorCode)
+    {
+        return new Result<T>(false, default, null, errorCode, null);
     }
 
     /// <summary>Creates a validation failure.</summary>

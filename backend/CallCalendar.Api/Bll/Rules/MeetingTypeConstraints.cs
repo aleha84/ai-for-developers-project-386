@@ -1,4 +1,4 @@
-namespace CallCalendar.Bll.Models;
+namespace CallCalendar.Bll.Rules;
 
 /// <summary>Meeting type rules shared by the API validator and the BLL service.</summary>
 public static class MeetingTypeConstraints

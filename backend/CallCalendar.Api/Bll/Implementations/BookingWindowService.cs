@@ -1,5 +1,6 @@
 using CallCalendar.Bll.Abstractions;
 using CallCalendar.Bll.Models;
+using CallCalendar.Bll.Rules;
 
 namespace CallCalendar.Bll.Implementations;
 
@@ -7,9 +8,7 @@ internal sealed class BookingWindowService(TimeProvider timeProvider) : IBooking
 {
     public IReadOnlyList<DateOnly> GetWindow()
     {
-        var now = timeProvider.GetUtcNow();
-        var today = DateOnly.FromDateTime(
-            TimeZoneInfo.ConvertTime(now, BookingWindowRules.TimeZone).DateTime);
+        var today = BookingWindowRules.MoscowDate(timeProvider.GetUtcNow());
 
         var days = new DateOnly[BookingWindowRules.LengthInDays];
         for (var offset = 0; offset < days.Length; offset++)

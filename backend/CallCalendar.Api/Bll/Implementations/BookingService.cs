@@ -1,6 +1,7 @@
 using CallCalendar.Bll.Abstractions;
 using CallCalendar.Bll.Mappings;
 using CallCalendar.Bll.Models;
+using CallCalendar.Bll.Rules;
 using CallCalendar.Dal.Abstractions;
 using CallCalendar.Texts;
 
@@ -13,10 +14,6 @@ internal sealed class BookingService(
 {
     private static readonly object WriteGate = new();
 
-    private const string MeetingTypeDeletedMessage = "Тип встречи больше не доступен, обновите список.";
-
-    private const string SlotUnavailableMessage = "Слот больше недоступен, выберите другое время.";
-
     public Result<Booking> CreateBooking(CreateBookingCommand command)
     {
         lock (WriteGate)
@@ -27,7 +24,7 @@ internal sealed class BookingService(
 
             if (meetingType is not { IsActive: true })
             {
-                return Result.Failure<Booking>("meeting_type_deleted", MeetingTypeDeletedMessage);
+                return Result.Failure<Booking>("meeting_type_deleted");
             }
 
             var now = timeProvider.GetUtcNow();
@@ -41,9 +38,9 @@ internal sealed class BookingService(
             var busyIntervals = bookingRepository.List().ToBusyIntervals(meetingTypes);
 
             if (command.Start <= now
-                || busyIntervals.Any(busy => command.Start < busy.End && busy.Start < end))
+                || AvailabilityRules.IsOccupied(command.Start, end, busyIntervals))
             {
-                return Result.Failure<Booking>("slot_unavailable", SlotUnavailableMessage);
+                return Result.Failure<Booking>("slot_unavailable");
             }
 
             var record = bookingRepository.Add(
