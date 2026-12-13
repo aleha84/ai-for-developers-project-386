@@ -2,15 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-using CallCalendar.Bll.Abstractions;
-using CallCalendar.Bll.Models;
 using CallCalendar.Dal.Abstractions;
 using CallCalendar.Dal.Models;
 
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CallCalendar.Api.Tests;
 
@@ -74,6 +70,7 @@ public sealed class MeetingTypeApiTests
             AdminMeetingTypesPath,
             new
             {
+                id = Guid.NewGuid(),
                 title = "  Консультация  ",
                 description = "  Разберём задачу  ",
                 durationMinutes = 45,
@@ -86,7 +83,8 @@ public sealed class MeetingTypeApiTests
             response.Headers.Location?.OriginalString);
 
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.True(Guid.TryParse(body.RootElement.GetProperty("id").GetString(), out _));
+        Assert.True(Guid.TryParse(body.RootElement.GetProperty("id").GetString(), out var createdId));
+        Assert.NotEqual(Guid.Empty, createdId);
         Assert.Equal("Консультация", body.RootElement.GetProperty("title").GetString());
         Assert.Equal("Разберём задачу", body.RootElement.GetProperty("description").GetString());
         Assert.Equal(45, body.RootElement.GetProperty("durationMinutes").GetInt32());
@@ -219,6 +217,7 @@ public sealed class MeetingTypeApiTests
         Assert.Equal(
             "unsupported_media_type",
             body.RootElement.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(body.RootElement.GetProperty("traceId").GetString()));
     }
 
     [Fact]
@@ -241,28 +240,116 @@ public sealed class MeetingTypeApiTests
         Assert.DoesNotContain("boom", root.GetProperty("detail").GetString(), StringComparison.OrdinalIgnoreCase);
     }
 
-    private sealed class ThrowingMeetingTypeServiceFactory : WebApplicationFactory<Program>
+    [Theory]
+    [InlineData(2, HttpStatusCode.BadRequest)]
+    [InlineData(3, HttpStatusCode.Created)]
+    [InlineData(100, HttpStatusCode.Created)]
+    [InlineData(101, HttpStatusCode.BadRequest)]
+    public async Task CreateMeetingTypeEnforcesTitleLengthAfterTrim(
+        int length,
+        HttpStatusCode expectedStatus)
     {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.ConfigureServices(services =>
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new
             {
-                services.RemoveAll<IMeetingTypeService>();
-                services.AddSingleton<IMeetingTypeService, ThrowingMeetingTypeService>();
+                title = $"  {new string('т', length)}  ",
+                durationMinutes = 30,
             });
-        }
+
+        Assert.Equal(expectedStatus, response.StatusCode);
+        await AssertProblemDetailsAsync(response, expectedStatus);
     }
 
-    private sealed class ThrowingMeetingTypeService : IMeetingTypeService
+    [Theory]
+    [InlineData(500, HttpStatusCode.Created)]
+    [InlineData(501, HttpStatusCode.BadRequest)]
+    public async Task CreateMeetingTypeEnforcesDescriptionLengthAfterTrim(
+        int length,
+        HttpStatusCode expectedStatus)
     {
-        public IReadOnlyList<MeetingType> GetActiveMeetingTypes()
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new
+            {
+                title = "Консультация",
+                description = $"  {new string('о', length)}  ",
+                durationMinutes = 30,
+            });
+
+        Assert.Equal(expectedStatus, response.StatusCode);
+        await AssertProblemDetailsAsync(response, expectedStatus);
+    }
+
+    [Theory]
+    [InlineData(15, HttpStatusCode.Created)]
+    [InlineData(30, HttpStatusCode.Created)]
+    [InlineData(45, HttpStatusCode.Created)]
+    [InlineData(60, HttpStatusCode.Created)]
+    [InlineData(90, HttpStatusCode.Created)]
+    [InlineData(0, HttpStatusCode.BadRequest)]
+    [InlineData(20, HttpStatusCode.BadRequest)]
+    [InlineData(120, HttpStatusCode.BadRequest)]
+    public async Task CreateMeetingTypeAcceptsOnlySupportedDurations(
+        int durationMinutes,
+        HttpStatusCode expectedStatus)
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new { title = "Консультация", durationMinutes });
+
+        Assert.Equal(expectedStatus, response.StatusCode);
+        await AssertProblemDetailsAsync(response, expectedStatus);
+    }
+
+    [Fact]
+    public async Task CreateMeetingTypeUnexpectedExceptionReturnsSafeProblemDetails()
+    {
+        using var factory = new ThrowingMeetingTypeServiceFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new { title = "Консультация", durationMinutes = 30 });
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = body.RootElement;
+        Assert.Equal("internal_error", root.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("traceId").GetString()));
+        Assert.DoesNotContain("boom", root.GetProperty("detail").GetString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task AssertProblemDetailsAsync(
+        HttpResponseMessage response,
+        HttpStatusCode expectedStatus)
+    {
+        if (expectedStatus == HttpStatusCode.Created)
         {
-            throw new InvalidOperationException("boom");
+            return;
         }
 
-        public Result<MeetingType> CreateMeetingType(CreateMeetingTypeCommand command)
-        {
-            throw new InvalidOperationException("boom");
-        }
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = body.RootElement;
+        Assert.Equal("validation_failed", root.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("traceId").GetString()));
+        Assert.NotEmpty(root.GetProperty("errors").EnumerateArray());
     }
 }
