@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json;
 
 using CallCalendar.Dal.Abstractions;
-using CallCalendar.Dal.Models;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -92,13 +91,7 @@ public sealed class AdminBookingApiTests
         string title,
         int durationMinutes)
     {
-        var record = new MeetingTypeRecord(
-            Guid.NewGuid(),
-            title,
-            null,
-            durationMinutes,
-            true);
-        repository.TryAdd(record);
+        var record = repository.Add(title, null, durationMinutes);
         return record.Id;
     }
 
@@ -109,8 +102,7 @@ public sealed class AdminBookingApiTests
         string name,
         string email)
     {
-        var record = new BookingRecord(Guid.NewGuid(), meetingTypeId, start, name, email);
-        repository.Add(record);
+        var record = repository.Add(meetingTypeId, start, name, email);
         return record.Id;
     }
 }

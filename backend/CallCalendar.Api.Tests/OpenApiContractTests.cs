@@ -5,7 +5,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using CallCalendar.Dal.Abstractions;
-using CallCalendar.Dal.Models;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,12 +46,7 @@ public sealed class OpenApiContractTests
     {
         using var factory = new WebApplicationFactory<Program>();
         var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
-        repository.TryAdd(new MeetingTypeRecord(
-            Guid.NewGuid(),
-            "Консультация",
-            "Описание",
-            30,
-            true));
+        repository.Add("Консультация", "Описание", 30);
 
         using var client = factory.CreateClient();
         using var response = await client.GetAsync(MeetingTypesPath);
@@ -91,13 +85,7 @@ public sealed class OpenApiContractTests
     {
         using var factory = new FixedTimeFactory(AvailabilityClock);
         var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
-        var record = new MeetingTypeRecord(
-            Guid.NewGuid(),
-            "Консультация",
-            null,
-            30,
-            true);
-        repository.TryAdd(record);
+        var record = repository.Add("Консультация", null, 30);
 
         using var client = factory.CreateClient();
         using var response = await client.GetAsync(
@@ -263,13 +251,7 @@ public sealed class OpenApiContractTests
     {
         using var factory = new FixedTimeFactory(AvailabilityClock);
         var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
-        var record = new MeetingTypeRecord(
-            Guid.NewGuid(),
-            "Консультация",
-            null,
-            30,
-            true);
-        repository.TryAdd(record);
+        var record = repository.Add("Консультация", null, 30);
 
         using var client = factory.CreateClient();
         using var response = await client.PostAsJsonAsync(
@@ -338,13 +320,7 @@ public sealed class OpenApiContractTests
     {
         using var factory = new FixedTimeFactory(AvailabilityClock);
         var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
-        var record = new MeetingTypeRecord(
-            Guid.NewGuid(),
-            "Консультация",
-            null,
-            30,
-            false);
-        repository.TryAdd(record);
+        var record = repository.Add("Консультация", null, 30, isActive: false);
 
         using var client = factory.CreateClient();
         using var response = await client.PostAsJsonAsync(
@@ -371,13 +347,7 @@ public sealed class OpenApiContractTests
     {
         using var factory = new FixedTimeFactory(AvailabilityClock);
         var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
-        var record = new MeetingTypeRecord(
-            Guid.NewGuid(),
-            "Консультация",
-            null,
-            30,
-            true);
-        repository.TryAdd(record);
+        var record = repository.Add("Консультация", null, 30);
 
         using var client = factory.CreateClient();
         var body = new
@@ -449,19 +419,12 @@ public sealed class OpenApiContractTests
         using var factory = new WebApplicationFactory<Program>();
         var meetingTypes = factory.Services.GetRequiredService<IMeetingTypeRepository>();
         var bookings = factory.Services.GetRequiredService<IBookingRepository>();
-        var record = new MeetingTypeRecord(
-            Guid.NewGuid(),
-            "Консультация",
-            null,
-            30,
-            true);
-        meetingTypes.TryAdd(record);
-        bookings.Add(new BookingRecord(
-            Guid.NewGuid(),
+        var record = meetingTypes.Add("Консультация", null, 30);
+        bookings.Add(
             record.Id,
             new DateTimeOffset(2026, 12, 14, 7, 0, 0, TimeSpan.Zero),
             "Иван",
-            "ivan@example.com"));
+            "ivan@example.com");
 
         using var client = factory.CreateClient();
         using var response = await client.GetAsync(AdminBookingsPath);

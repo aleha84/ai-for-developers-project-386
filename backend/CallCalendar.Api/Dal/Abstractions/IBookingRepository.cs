@@ -8,6 +8,6 @@ public interface IBookingRepository
     /// <summary>Returns an immutable snapshot of all stored bookings.</summary>
     IReadOnlyList<BookingRecord> List();
 
-    /// <summary>Adds a booking row.</summary>
-    void Add(BookingRecord record);
+    /// <summary>Stores a booking and returns the stored record with its assigned identifier.</summary>
+    BookingRecord Add(Guid meetingTypeId, DateTimeOffset start, string name, string email);
 }

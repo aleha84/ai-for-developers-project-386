@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 
 using CallCalendar.Dal.Abstractions;
-using CallCalendar.Dal.Models;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,11 +34,11 @@ public sealed class MeetingTypeApiTests
     {
         using var factory = new WebApplicationFactory<Program>();
         var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
-        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Бета", null, 30, true));
-        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Гамма", null, 90, true));
-        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Альфа", null, 15, true));
-        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Вега", null, 15, true));
-        repository.TryAdd(new MeetingTypeRecord(Guid.NewGuid(), "Скрытый", null, 15, false));
+        repository.Add("Бета", null, 30);
+        repository.Add("Гамма", null, 90);
+        repository.Add("Альфа", null, 15);
+        repository.Add("Вега", null, 15);
+        repository.Add("Скрытый", null, 15, isActive: false);
 
         using var client = factory.CreateClient();
         using var response = await client.GetAsync(MeetingTypesPath);
@@ -179,6 +178,46 @@ public sealed class MeetingTypeApiTests
             "meeting_type_title_taken",
             body.RootElement.GetProperty("code").GetString());
         Assert.False(string.IsNullOrWhiteSpace(body.RootElement.GetProperty("traceId").GetString()));
+    }
+
+    [Fact]
+    public async Task ParallelCreationOfSameTitleAddsExactlyOneMeetingType()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        var responses = await Task.WhenAll(
+            client.PostAsJsonAsync(
+                AdminMeetingTypesPath,
+                new { title = "Консультация", durationMinutes = 30 }),
+            client.PostAsJsonAsync(
+                AdminMeetingTypesPath,
+                new { title = "  консультация  ", durationMinutes = 60 }));
+
+        try
+        {
+            Assert.Equal(
+                1,
+                responses.Count(response => response.StatusCode == HttpStatusCode.Created));
+            var conflict = Assert.Single(
+                responses,
+                response => response.StatusCode == HttpStatusCode.Conflict);
+
+            using var body = JsonDocument.Parse(await conflict.Content.ReadAsStringAsync());
+            Assert.Equal(
+                "meeting_type_title_taken",
+                body.RootElement.GetProperty("code").GetString());
+
+            var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
+            Assert.Single(repository.List());
+        }
+        finally
+        {
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
+        }
     }
 
     [Fact]

@@ -1,7 +1,6 @@
 using CallCalendar.Bll;
 using CallCalendar.Bll.Abstractions;
 using CallCalendar.Dal.Abstractions;
-using CallCalendar.Dal.Models;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -105,13 +104,7 @@ public sealed class BookingServiceTests
         int durationMinutes,
         bool isActive = true)
     {
-        var record = new MeetingTypeRecord(
-            Guid.NewGuid(),
-            "Консультация",
-            null,
-            durationMinutes,
-            isActive);
-        repository.TryAdd(record);
+        var record = repository.Add("Консультация", null, durationMinutes, isActive);
         return record.Id;
     }
 
@@ -122,8 +115,7 @@ public sealed class BookingServiceTests
         string name = "Иван",
         string email = "ivan@example.com")
     {
-        var record = new BookingRecord(Guid.NewGuid(), meetingTypeId, start, name, email);
-        repository.Add(record);
+        var record = repository.Add(meetingTypeId, start, name, email);
         return record.Id;
     }
 }

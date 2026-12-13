@@ -2,7 +2,6 @@ using CallCalendar.Bll.Abstractions;
 using CallCalendar.Bll.Mappings;
 using CallCalendar.Bll.Models;
 using CallCalendar.Dal.Abstractions;
-using CallCalendar.Dal.Models;
 using CallCalendar.Texts;
 
 namespace CallCalendar.Bll.Implementations;
@@ -47,14 +46,11 @@ internal sealed class BookingService(
                 return Result.Failure<Booking>("slot_unavailable", SlotUnavailableMessage);
             }
 
-            var record = new BookingRecord(
-                Guid.NewGuid(),
+            var record = bookingRepository.Add(
                 meetingType.Id,
                 command.Start,
                 command.Name,
                 command.Email);
-
-            bookingRepository.Add(record);
 
             return Result.Ok(record.ToDomain(meetingType.DurationMinutes));
         }
