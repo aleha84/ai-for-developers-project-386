@@ -99,7 +99,11 @@
   color: var(--on-accent);
   font-weight: 600;
   text-decoration: none;
-  transition: background-color 120ms ease;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
 .button:hover {
@@ -113,7 +117,9 @@
 }
 
 .button--ghost:hover {
+  border-color: var(--accent);
   background: var(--bg-soft);
+  color: var(--accent);
 }
 
 .button:focus-visible {
@@ -631,6 +637,15 @@
 
 .booking-form h2 {
   font-size: 1.05rem;
+}
+
+.booking-form__hint {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-muted);
 }
 
 .booking-form .button {

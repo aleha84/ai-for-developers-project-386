@@ -760,6 +760,21 @@ describe('страница записи: форма записи', () => {
     expect(submitButton).toBeEnabled()
   })
 
+  it('подсказывает выбрать время, пока слот не выбран', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+    const hint = 'Сначала выберите свободное время — без него записаться нельзя.'
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '10:00–10:30' }))
+
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+  })
+
   it('показывает ошибки полей на отправке и не отправляет запрос', async () => {
     const user = userEvent.setup()
     mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))

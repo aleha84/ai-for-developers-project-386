@@ -719,6 +719,13 @@ export function BookingPage() {
                       >
                         <h2 id="booking-form-heading">Ваши данные</h2>
 
+                        {selectedSlot === null && (
+                          <p className="booking-form__hint">
+                            Сначала выберите свободное время — без него
+                            записаться нельзя.
+                          </p>
+                        )}
+
                         <div className="form-field">
                           <label htmlFor="booking-name">Имя</label>
                           <input
