@@ -1,12 +1,15 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  createBooking,
   getAvailability,
   getBookingWindow,
   listMeetingTypes,
   type AvailabilitySlot,
+  type BookingResponse,
   type MeetingType,
+  type createBookingResponse,
   type getAvailabilityResponse,
   type getBookingWindowResponse,
   type listMeetingTypesResponse,
@@ -21,6 +24,7 @@ vi.mock('../lib/time', async (importOriginal) => {
 })
 
 vi.mock('../api/generated/call-calendar', () => ({
+  createBooking: vi.fn(),
   getAvailability: vi.fn(),
   getBookingWindow: vi.fn(),
   listMeetingTypes: vi.fn(),
@@ -29,6 +33,7 @@ vi.mock('../api/generated/call-calendar', () => ({
 const mockedListMeetingTypes = vi.mocked(listMeetingTypes)
 const mockedGetBookingWindow = vi.mocked(getBookingWindow)
 const mockedGetAvailability = vi.mocked(getAvailability)
+const mockedCreateBooking = vi.mocked(createBooking)
 
 const consultation: MeetingType = {
   id: '0b2c5f1e-1a2b-4c3d-8e9f-0123456789ab',
@@ -157,6 +162,101 @@ function availabilityNotFoundResponse(): getAvailabilityResponse {
   }
 }
 
+const createdBooking: BookingResponse = {
+  id: 'f0e1d2c3-b4a5-4968-8776-655443322110',
+  meetingTypeId: consultation.id,
+  start: '2026-12-20T07:00:00Z',
+  end: '2026-12-20T07:30:00Z',
+  name: 'Иван',
+  email: 'ivan@example.com',
+}
+
+function bookingCreatedResponse(
+  booking: BookingResponse = createdBooking,
+): createBookingResponse {
+  return {
+    data: booking,
+    status: 201,
+    headers: new Headers(),
+  }
+}
+
+function bookingConflictResponse(
+  code: 'slot_unavailable' | 'meeting_type_deleted',
+): createBookingResponse {
+  return {
+    data: {
+      type: `/problems/${code}`,
+      title: code === 'slot_unavailable' ? 'Слот недоступен' : 'Тип встречи недоступен',
+      status: 409,
+      detail:
+        code === 'slot_unavailable'
+          ? 'Слот больше недоступен, выберите другое время.'
+          : 'Тип встречи больше не доступен, обновите список.',
+      instance: '/api/bookings',
+      traceId: '0123456789abcdef0123456789abcdef',
+      code,
+    },
+    status: 409,
+    headers: new Headers(),
+  }
+}
+
+function bookingErrorResponse(
+  status: 400 | 415 | 500,
+  code: string,
+  detail: string,
+  errors?: { field?: string; message: string }[],
+): createBookingResponse {
+  const base = {
+    type: `/problems/${code}`,
+    title: 'Ошибка',
+    detail,
+    instance: '/api/bookings',
+    traceId: '0123456789abcdef0123456789abcdef',
+    code,
+  }
+
+  if (status === 415) {
+    return {
+      data: { ...base, status: 415 },
+      status: 415,
+      headers: new Headers(),
+    }
+  }
+
+  if (status === 500) {
+    return {
+      data: { ...base, status: 500 },
+      status: 500,
+      headers: new Headers(),
+    }
+  }
+
+  return {
+    data:
+      errors === undefined
+        ? { ...base, status: 400 }
+        : { ...base, status: 400, errors },
+    status: 400,
+    headers: new Headers(),
+  }
+}
+
+async function selectTypeAndSlot(user: ReturnType<typeof userEvent.setup>) {
+  await selectMeetingType(user)
+  await user.click(await screen.findByRole('button', { name: /10:00–10:30/ }))
+}
+
+async function fillGuestFields(
+  user: ReturnType<typeof userEvent.setup>,
+  name = 'Иван',
+  email = 'ivan@example.com',
+) {
+  await user.type(screen.getByLabelText('Имя'), name)
+  await user.type(screen.getByLabelText('Email'), email)
+}
+
 async function selectMeetingType(
   user: ReturnType<typeof userEvent.setup>,
   name = /Консультация/,
@@ -171,10 +271,12 @@ beforeEach(() => {
   )
   mockedGetBookingWindow.mockResolvedValue(windowResponse())
   mockedGetAvailability.mockResolvedValue(availabilityResponse([]))
+  mockedCreateBooking.mockResolvedValue(bookingCreatedResponse())
 })
 
 afterEach(() => {
   vi.clearAllMocks()
+  vi.useRealTimers()
 })
 
 describe('страница записи: каталог типов встреч', () => {
@@ -639,3 +741,332 @@ describe('страница записи: слоты выбранного дня'
     ).toHaveAttribute('aria-pressed', 'false')
   })
 })
+
+describe('страница записи: форма записи', () => {
+  it('блокирует кнопку, пока слот не выбран', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectMeetingType(user)
+
+    const submitButton = await screen.findByRole('button', {
+      name: 'Записаться',
+    })
+    expect(submitButton).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: '10:00–10:30' }))
+
+    expect(submitButton).toBeEnabled()
+  })
+
+  it('показывает ошибки полей на отправке и не отправляет запрос', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    expect(
+      await screen.findByText('Имя: от 2 до 100 символов.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Email: обязательное поле.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Имя')).toHaveAttribute('aria-invalid', 'true')
+    expect(mockedCreateBooking).not.toHaveBeenCalled()
+  })
+
+  it('зеркалит серверную проверку email', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await fillGuestFields(user, 'Иван', 'ivan@example')
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    expect(
+      await screen.findByText('Email: некорректный адрес.'),
+    ).toBeInTheDocument()
+    expect(mockedCreateBooking).not.toHaveBeenCalled()
+  })
+
+  it('убирает ошибку поля, когда гость меняет его', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    expect(
+      await screen.findByText('Имя: от 2 до 100 символов.'),
+    ).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Имя'), 'Иван')
+
+    expect(
+      screen.queryByText('Имя: от 2 до 100 символов.'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Email: обязательное поле.')).toBeInTheDocument()
+  })
+
+  it('отправляет тип, старт, имя и email и показывает панель подтверждения', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await fillGuestFields(user)
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    const heading = await screen.findByRole('heading', { name: 'Вы записаны' })
+    expect(mockedCreateBooking).toHaveBeenCalledWith({
+      typeId: consultation.id,
+      start: '2026-12-20T07:00:00Z',
+      name: 'Иван',
+      email: 'ivan@example.com',
+    })
+
+    const panel = within(heading.closest('section') as HTMLElement)
+    expect(panel.getByText('Консультация')).toBeInTheDocument()
+    expect(panel.getByText(/20\.12\.2026/)).toBeInTheDocument()
+    expect(panel.getByText(/10:00–10:30/)).toBeInTheDocument()
+    expect(panel.getByText('Иван')).toBeInTheDocument()
+    expect(panel.getByText('ivan@example.com')).toBeInTheDocument()
+    expect(panel.getByRole('link', { name: 'На главную' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+
+    expect(screen.queryByLabelText('Имя')).not.toBeInTheDocument()
+    await waitFor(() => expect(mockedGetAvailability).toHaveBeenCalledTimes(2))
+  })
+
+  it('показывает локальное время в подтверждении только при другой зоне', async () => {
+    const user = userEvent.setup()
+    timeZoneState.browser = 'Europe/Berlin'
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await fillGuestFields(user)
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    const heading = await screen.findByRole('heading', { name: 'Вы записаны' })
+    const panel = within(heading.closest('section') as HTMLElement)
+
+    expect(panel.getByText(/10:00–10:30/)).toBeInTheDocument()
+    expect(panel.getByText(/по вашему времени 08:00–08:30/)).toBeInTheDocument()
+  })
+
+  it('возвращает к выбору слота по кнопке «Записаться ещё»', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await fillGuestFields(user)
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    await screen.findByRole('heading', { name: 'Вы записаны' })
+    await user.click(screen.getByRole('button', { name: 'Записаться ещё' }))
+
+    expect(
+      screen.queryByRole('heading', { name: 'Вы записаны' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Имя')).toHaveValue('')
+    expect(screen.getByLabelText('Email')).toHaveValue('')
+    expect(
+      screen.getByRole('button', { name: 'Записаться' }),
+    ).toBeDisabled()
+  })
+
+  it('перечитывает слоты и сохраняет имя и email при конфликте слота', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+    mockedCreateBooking.mockResolvedValue(
+      bookingConflictResponse('slot_unavailable'),
+    )
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await fillGuestFields(user)
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Слот больше недоступен',
+    )
+    await waitFor(() => expect(mockedGetAvailability).toHaveBeenCalledTimes(2))
+    expect(
+      screen.getByRole('button', { name: '10:00–10:30' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByLabelText('Имя')).toHaveValue('Иван')
+    expect(screen.getByLabelText('Email')).toHaveValue('ivan@example.com')
+    expect(
+      screen.getByRole('button', { name: 'Записаться' }),
+    ).toBeDisabled()
+  })
+
+  it('сбрасывает тип и слот и перечитывает каталог, когда тип исчез', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+    mockedCreateBooking.mockResolvedValue(
+      bookingConflictResponse('meeting_type_deleted'),
+    )
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await fillGuestFields(user)
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    expect(await screen.findByText('Тип встречи больше не доступен. Выберите другой.')).toBeInTheDocument()
+    await waitFor(() => expect(mockedListMeetingTypes).toHaveBeenCalledTimes(2))
+    expect(
+      screen.queryByRole('heading', { name: 'Календарь гостя' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /Консультация/ }),
+    ).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('показывает общий блок для 400 invalid_request', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+    mockedCreateBooking.mockResolvedValue(
+      bookingErrorResponse(400, 'invalid_request', 'Не удалось прочитать тело запроса.'),
+    )
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await fillGuestFields(user)
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Не удалось прочитать тело запроса.',
+    )
+    expect(screen.getByLabelText('Имя')).toHaveValue('Иван')
+  })
+
+  it('показывает общий блок для 415', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+    mockedCreateBooking.mockResolvedValue(
+      bookingErrorResponse(
+        415,
+        'unsupported_media_type',
+        'Сервер не поддерживает указанный тип содержимого.',
+      ),
+    )
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await fillGuestFields(user)
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Сервер не поддерживает указанный тип содержимого.',
+    )
+  })
+
+  it('показывает общий блок для 500', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+    mockedCreateBooking.mockResolvedValue(
+      bookingErrorResponse(
+        500,
+        'internal_error',
+        'Произошла непредвиденная ошибка. Попробуйте позже.',
+      ),
+    )
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await fillGuestFields(user)
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Произошла непредвиденная ошибка. Попробуйте позже.',
+    )
+  })
+
+  it('показывает общий блок при сетевой ошибке', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+    mockedCreateBooking.mockRejectedValue(new Error('network'))
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await fillGuestFields(user)
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Не удалось связаться с сервером.',
+    )
+  })
+
+  it('раскладывает серверные ошибки полей под полями', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+    mockedCreateBooking.mockResolvedValue(
+      bookingErrorResponse(400, 'validation_failed', 'Одно или несколько полей заполнены неверно.', [
+        { field: 'name', message: 'Имя: от 2 до 100 символов.' },
+        { field: 'email', message: 'Email: некорректный адрес.' },
+      ]),
+    )
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await fillGuestFields(user)
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    expect(
+      await screen.findByText('Email: некорректный адрес.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Имя: от 2 до 100 символов.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('держит состояние отправки минимум 500 мс', async () => {
+    const user = userEvent.setup()
+    mockedGetAvailability.mockResolvedValue(availabilityResponse(daySlots))
+
+    render(<BookingPage />)
+    await selectTypeAndSlot(user)
+    await fillGuestFields(user)
+
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    const submittingButton = screen.getByRole('button', {
+      name: 'Записываемся…',
+    })
+    expect(submittingButton).toBeDisabled()
+    expect(screen.getByLabelText('Имя')).toBeDisabled()
+    expect(screen.getByLabelText('Email')).toBeDisabled()
+    expect(
+      screen.queryByRole('heading', { name: 'Вы записаны' }),
+    ).not.toBeInTheDocument()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(499)
+    })
+
+    expect(
+      screen.queryByRole('heading', { name: 'Вы записаны' }),
+    ).not.toBeInTheDocument()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+    })
+
+    expect(
+      screen.getByRole('heading', { name: 'Вы записаны' }),
+    ).toBeInTheDocument()
+  })
+})
+

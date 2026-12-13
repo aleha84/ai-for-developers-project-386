@@ -618,3 +618,62 @@
     opacity: 1;
   }
 }
+
+.booking-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+
+.booking-form h2 {
+  font-size: 1.05rem;
+}
+
+.booking-form .button {
+  justify-self: start;
+}
+
+.booking-confirmation {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+  padding: 20px;
+  border: 1px solid var(--ok);
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+
+.booking-confirmation h2 {
+  color: var(--ok);
+  font-size: 1.1rem;
+}
+
+.booking-confirmation__details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.booking-confirmation__details dt {
+  color: var(--text-muted);
+}
+
+.booking-confirmation__details dd {
+  margin: 0;
+  color: var(--text-h);
+}
+
+.booking-confirmation__local-time {
+  color: var(--text-muted);
+}
+
+.booking-confirmation__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
