@@ -1,5 +1,11 @@
 import { expect, type APIRequestContext } from '@playwright/test'
 
+import type {
+  AvailabilitySlot,
+  BookingResponse,
+  MeetingType,
+} from '../src/api/generated/call-calendar'
+
 export const API_URL = 'http://localhost:5000'
 
 /**
@@ -8,34 +14,13 @@ export const API_URL = 'http://localhost:5000'
  */
 const MINIMUM_LEAD_MS = 2 * 60 * 1000
 
-export type MeetingType = {
-  id: string
-  title: string
-  durationMinutes: number
-  description?: string
-}
-
-export type Slot = {
-  start: string
-  end: string
-}
-
-export type Booking = {
-  id: string
-  meetingTypeId: string
-  start: string
-  end: string
-  name: string
-  email: string
-}
-
 export type FreeSlot = {
   date: string
-  slot: Slot
+  slot: AvailabilitySlot
 }
 
 export type PlannedBooking = FreeSlot & {
-  booking: Booking
+  booking: BookingResponse
 }
 
 export type NewMeetingType = {
@@ -98,16 +83,16 @@ export async function readAvailability(
   request: APIRequestContext,
   meetingTypeId: string,
   date: string,
-): Promise<Slot[]> {
+): Promise<AvailabilitySlot[]> {
   const response = await request.get(`${API_URL}/api/availability`, {
     params: { meetingTypeId, date },
   })
   expect(response.status(), `слоты на ${date}`).toBe(200)
 
-  return (await response.json()) as Slot[]
+  return (await response.json()) as AvailabilitySlot[]
 }
 
-function isSoonEnough(slot: Slot): boolean {
+function isSoonEnough(slot: AvailabilitySlot): boolean {
   return new Date(slot.start).getTime() - Date.now() >= MINIMUM_LEAD_MS
 }
 
@@ -157,7 +142,7 @@ export async function bookFirstFreeSlot(
         return {
           date,
           slot,
-          booking: (await response.json()) as Booking,
+          booking: (await response.json()) as BookingResponse,
         }
       }
 

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { ROUTES } from '../src/routes'
 import {
   bookFirstFreeSlot,
   findMeetingTypeByTitle,
@@ -16,7 +17,7 @@ test('владелец создаёт тип встречи и видит зап
   const guestName = `Гость владельца ${suffix}`
   const guestEmail = `owner-${suffix}@example.com`
 
-  await page.goto('/admin')
+  await page.goto(ROUTES.admin)
 
   await page.getByRole('button', { name: 'Создать тип' }).click()
   await page.getByLabel('Название').fill(typeTitle)

@@ -9,27 +9,27 @@ import {
   createBooking,
   getAvailability,
   getBookingWindow,
-  listMeetingTypes,
   type AvailabilitySlot,
   type BookingResponse,
-  type MeetingType,
   type createBookingResponse,
   type getAvailabilityResponse,
   type getBookingWindowResponse,
-  type listMeetingTypesResponse,
 } from '../api/generated/call-calendar'
 import { GuestCalendar } from '../components/GuestCalendar'
+import {
+  formatDuration,
+  loadCatalogState,
+  type CatalogState,
+} from '../lib/catalog'
+import { partitionFieldErrors, problemDetail } from '../lib/problemDetails'
+import { waitForMinimumSubmit } from '../lib/submission'
 import {
   MOSCOW_TIME_ZONE,
   browserTimeZone,
   formatDate,
   formatTimeRange,
 } from '../lib/time'
-
-type CatalogState =
-  | { status: 'loading' }
-  | { status: 'ready'; items: MeetingType[] }
-  | { status: 'error' }
+import { ROUTES } from '../routes'
 
 type WindowState =
   | { status: 'loading' }
@@ -57,7 +57,6 @@ type FieldName = 'name' | 'email'
 type FieldErrors = Partial<Record<FieldName, string>>
 
 const SLOT_SKELETON_ITEMS = 6
-const MINIMUM_SUBMIT_MS = 500
 const MAX_NAME_LENGTH = 100
 const MAX_EMAIL_LENGTH = 200
 
@@ -74,28 +73,10 @@ const FALLBACK_ERROR = 'Не удалось создать запись. Поп�
 const NETWORK_ERROR =
   'Не удалось связаться с сервером. Проверьте подключение и попробуйте ещё раз.'
 
-function formatDuration(minutes: number) {
-  return `${minutes} минут`
-}
-
-function toCatalogState(response: listMeetingTypesResponse): CatalogState {
-  return response.status === 200
-    ? { status: 'ready', items: response.data }
-    : { status: 'error' }
-}
-
 function toWindowState(response: getBookingWindowResponse): WindowState {
   return response.status === 200
     ? { status: 'ready', dates: response.data }
     : { status: 'error' }
-}
-
-async function loadCatalogState(): Promise<CatalogState> {
-  try {
-    return toCatalogState(await listMeetingTypes())
-  } catch {
-    return { status: 'error' }
-  }
 }
 
 async function loadWindowState(): Promise<WindowState> {
@@ -185,20 +166,6 @@ function validateFields(name: string, email: string): FieldErrors {
   return errors
 }
 
-function waitForMinimumSubmit(startedAt: number) {
-  const remaining = MINIMUM_SUBMIT_MS - (Date.now() - startedAt)
-
-  return remaining > 0
-    ? new Promise((resolve) => setTimeout(resolve, remaining))
-    : Promise.resolve()
-}
-
-function problemDetail(data: { detail?: string }) {
-  const detail = data.detail?.trim()
-
-  return detail ? detail : undefined
-}
-
 function bookingFieldErrors(response: createBookingResponse): {
   fieldErrors: FieldErrors
   generalMessages: string[]
@@ -211,18 +178,10 @@ function bookingFieldErrors(response: createBookingResponse): {
     return { fieldErrors: {}, generalMessages: [] }
   }
 
-  const fieldErrors: FieldErrors = {}
-  const generalMessages: string[] = []
-
-  for (const error of response.data.errors) {
-    if (error.field === 'name' || error.field === 'email') {
-      fieldErrors[error.field] = error.message
-    } else {
-      generalMessages.push(error.message)
-    }
-  }
-
-  return { fieldErrors, generalMessages }
+  return partitionFieldErrors(
+    response.data.errors,
+    (field): field is FieldName => field === 'name' || field === 'email',
+  )
 }
 
 function ConfirmationRow({
@@ -342,9 +301,7 @@ export function BookingPage() {
         setSlotsSnapshot(null)
         setSelectedSlot(null)
         setSelectedTypeId(null)
-        setAvailabilityNotice(
-          'Тип встречи больше не доступен. Выберите другой.',
-        )
+        setAvailabilityNotice(MEETING_TYPE_DELETED_MESSAGE)
         setCatalogReloadKey((requestKey) => requestKey + 1)
         return
       }
@@ -868,7 +825,7 @@ export function BookingPage() {
                         >
                           Записаться ещё
                         </button>
-                        <a className="button button--ghost" href="/">
+                        <a className="button button--ghost" href={ROUTES.home}>
                           На главную
                         </a>
                       </div>

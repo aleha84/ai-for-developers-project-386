@@ -1,4 +1,4 @@
-import type { Slot } from './api'
+import type { AvailabilitySlot } from '../src/api/generated/call-calendar'
 
 export const MOSCOW_TIME_ZONE = 'Europe/Moscow'
 
@@ -57,7 +57,7 @@ export function moscowDateText(moment: string): string {
 }
 
 /** Московский диапазон слота: `10:00–10:30`. */
-export function moscowTimeRangeText(slot: Slot): string {
+export function moscowTimeRangeText(slot: AvailabilitySlot): string {
   return `${timeFormatter.format(new Date(slot.start))}\u2013${timeFormatter.format(
     new Date(slot.end),
   )}`

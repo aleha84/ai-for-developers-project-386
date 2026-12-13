@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { ROUTES } from '../src/routes'
 import { createMeetingType, findFirstFreeSlot, uniqueSuffix } from './support/api'
 import {
   calendarDayLabel,
@@ -47,7 +48,7 @@ test('гость бронирует свободный слот и видит п
   })
   const { date, slot } = await findFirstFreeSlot(request, meetingType.id)
 
-  await page.goto('/booking')
+  await page.goto(ROUTES.booking)
   await page
     .getByRole('button', { name: new RegExp(`^${escapeRegExp(typeTitle)}`) })
     .click()
