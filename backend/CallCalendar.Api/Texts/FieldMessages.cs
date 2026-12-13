@@ -20,4 +20,22 @@ public static class FieldMessages
     {
         return $"{label}: 15, 30, 45, 60 или 90 минут.";
     }
+
+    /// <summary>Required field rule for the given field label.</summary>
+    public static string Required(string label)
+    {
+        return $"{label}: обязательное поле.";
+    }
+
+    /// <summary>Identifier format rule for the given field label.</summary>
+    public static string InvalidIdentifier(string label)
+    {
+        return $"{label}: некорректный идентификатор.";
+    }
+
+    /// <summary>Calendar date format rule for the given field label.</summary>
+    public static string InvalidDate(string label)
+    {
+        return $"{label}: ожидается дата в формате ГГГГ-ММ-ДД.";
+    }
 }

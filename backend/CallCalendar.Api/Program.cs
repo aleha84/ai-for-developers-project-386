@@ -22,6 +22,7 @@ app.UseStatusCodePages();
 app.MapHealthEndpoints();
 app.MapMeetingTypeEndpoints();
 app.MapBookingWindowEndpoints();
+app.MapAvailabilityEndpoints();
 
 app.Run();
 

@@ -2,11 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-
 namespace CallCalendar.Api.Tests;
 
 public sealed class BookingWindowApiTests
@@ -138,29 +133,5 @@ public sealed class BookingWindowApiTests
             .EnumerateArray()
             .Select(item => item.GetString()!)
             .ToArray();
-    }
-
-    private sealed class FixedTimeFactory(DateTimeOffset now) : WebApplicationFactory<Program>
-    {
-        public FakeTimeProvider Clock { get; } = new(now);
-
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<TimeProvider>();
-                services.AddSingleton<TimeProvider>(Clock);
-            });
-        }
-    }
-
-    private sealed class FakeTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override DateTimeOffset GetUtcNow()
-        {
-            return Now;
-        }
     }
 }
