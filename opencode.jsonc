@@ -6,6 +6,11 @@
   },
   "mcp": {
     "servers": {
+      "railway": {
+        "type": "remote",
+        "url": "https://mcp.railway.com/mcp"
+      },
+      // Render оставлен как альтернатива: в текущей сети api.render.com недоступен.
       "render": {
         "type": "remote",
         "url": "https://mcp.render.com/mcp"

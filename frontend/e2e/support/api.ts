@@ -6,7 +6,9 @@ import type {
   MeetingType,
 } from '../src/api/generated/call-calendar'
 
-export const API_URL = 'http://localhost:5000'
+const externalBaseUrl = process.env.PLAYWRIGHT_BASE_URL?.replace(/\/+$/, '')
+
+export const API_URL = externalBaseUrl ?? 'http://localhost:5000'
 
 /**
  * Слот должен начинаться с запасом: сетка 15-минутная, а сценарий занимает

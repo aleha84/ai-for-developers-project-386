@@ -2,10 +2,14 @@ import { defineConfig, devices } from '@playwright/test'
 
 const BACKEND_URL = 'http://localhost:5000'
 const FRONTEND_URL = 'http://localhost:5173'
+const externalBaseUrl = process.env.PLAYWRIGHT_BASE_URL
 
 /**
  * E2E: настоящий backend и предпросмотр собранного фронтенда.
  * Оба сервера поднимает сам Playwright; проверка не входит в `mise run check`.
+ *
+ * С `PLAYWRIGHT_BASE_URL` сценарии идут против уже развёрнутого приложения,
+ * а локальные серверы не запускаются.
  */
 export default defineConfig({
   testDir: './e2e',
@@ -17,7 +21,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: FRONTEND_URL,
+    baseURL: externalBaseUrl ?? FRONTEND_URL,
     locale: 'ru-RU',
     timezoneId: 'Europe/Moscow',
     trace: 'retain-on-failure',
@@ -32,21 +36,23 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], browserName: 'chromium' },
     },
   ],
-  webServer: [
-    {
-      // `dotnet run` собирает проект, поэтому запас по времени большой.
-      command:
-        'dotnet run --project ../backend/CallCalendar.Api --no-launch-profile --urls http://localhost:5000',
-      url: `${BACKEND_URL}/health`,
-      reuseExistingServer: !process.env.CI,
-      timeout: 240_000,
-    },
-    {
-      command:
-        'npm run build && npm run preview -- --port 5173 --strictPort',
-      url: FRONTEND_URL,
-      reuseExistingServer: !process.env.CI,
-      timeout: 240_000,
-    },
-  ],
+  webServer: externalBaseUrl
+    ? undefined
+    : [
+        {
+          // `dotnet run` собирает проект, поэтому запас по времени большой.
+          command:
+            'dotnet run --project ../backend/CallCalendar.Api --no-launch-profile --urls http://localhost:5000',
+          url: `${BACKEND_URL}/health`,
+          reuseExistingServer: !process.env.CI,
+          timeout: 240_000,
+        },
+        {
+          command:
+            'npm run build && npm run preview -- --port 5173 --strictPort',
+          url: FRONTEND_URL,
+          reuseExistingServer: !process.env.CI,
+          timeout: 240_000,
+        },
+      ],
 })

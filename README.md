@@ -3,6 +3,8 @@
 
 [![hexlet-check](https://github.com/aleha84/ai-for-developers-project-386/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/aleha84/ai-for-developers-project-386/actions)
 
+Приложение: https://call-calendar-386-production-7d0d1526.up.railway.app
+
 Разработайте совместно с ИИ сервис для бронирования календаря
 
 Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
@@ -17,7 +19,7 @@
 - **Frontend:** React + Vite + TypeScript.
 - **Клиент:** Orval — генерация TypeScript SDK и типов из OpenAPI.
 - **Тесты:** xUnit, `WebApplicationFactory`, coverlet; Vitest + React Testing Library на фронтенде; Playwright для браузерных сценариев.
-- **Инфраструктура:** Docker, GitHub Actions.
+- **Инфраструктура:** Docker, Railway, GitHub Actions.
 - **Окружение:** mise — версии .NET/Node и задачи (`mise run check`, `mise run dev:backend`, `mise run dev:frontend`).
 
 ## Сценарий
@@ -177,11 +179,11 @@
 
 ## Логи
 
-- Приложение пишет в stdout; журнал доступен через `docker logs` и в Render → Logs. Файловых sink'ов и постоянного диска нет.
+- Приложение пишет в stdout; журнал доступен через `docker logs` и в Railway → Deploy Logs. Файловых sink'ов и постоянного диска нет.
 - Формат — одна строка на событие, UTC; ASP.NET Core добавляет scope с `TraceId`/`RequestId`, а request-лог дополнительно печатает `traceId` в сообщении. `traceId` совпадает с полем `traceId` в Problem Details.
 - Request-логи пишет middleware: метод, путь с query string, клиентский IP, статус и длительность. Тело запроса и заголовки не читаются и не логируются.
 - Бизнес-события: создание типа и записи — `Information`; ожидаемые отказы BLL (`404/409` и валидация в BLL) — `Information` с причиной; чтения — `Debug`; неожиданные исключения и `5xx` — `Error`.
-- `/health` и статика (`/assets/*`, `favicon.ico`) логируются на `Debug`, чтобы healthcheck Render не забивал журнал.
+- `/health` и статика (`/assets/*`, `favicon.ico`) логируются на `Debug`, чтобы healthcheck Railway не забивал журнал.
 - Имя и email гостя в логи не попадают: только `bookingId`, `meetingTypeId` и время.
 - EventId: `1001–1005` — запросы (старт, завершение, Debug-варианты, ошибка), `2001/2002` — тип встречи, `2101–2103` — запись, `1101/1102/1103` — жизненный цикл приложения.
 - Уровень можно поднять переменной окружения `Logging__LogLevel__CallCalendar=Debug`.
@@ -193,52 +195,37 @@
 - SPA — статические файлы в `wwwroot`; Node нужен только на этапе сборки образа.
 - Браузер обращается к `/api` на том же origin; CORS в production не нужен.
 - В разработке Vite работает на `5173` и проксирует `/api` на backend.
-- Healthcheck — `/health`; Render использует его при деплое.
+- Healthcheck — `/health`; Railway использует его при деплое.
 - Образ собирается и проверяется в `.github/workflows/docker.yml`: сборка, запуск с `PORT=9090`, health, SPA, API 404 и smoke-сценарий. `hexlet-check.yml` не изменяется.
 - Локальный Docker не обязателен: API запускается через `dotnet run`, фронтенд — через Vite.
 - Логи пишутся в stdout: `docker logs <container>`.
 
 ## Деплой
 
-Публичный адрес: будет добавлен после первого деплоя.
+Публичный адрес: https://call-calendar-386-production-7d0d1526.up.railway.app
 
-### Render
+### Railway (используется)
 
-`render.yaml` описывает бесплатный web service: Docker, free, Frankfurt, healthcheck `/health`, автодеплой по коммиту.
+Сервис `call-calendar-386` развёрнут из этого репозитория: Railway собирает `Dockerfile`, запускает контейнер по `PORT` и проверяет `/health`.
 
-1. Войти в Render через GitHub.
-2. New → Blueprint, выбрать `aleha84/ai-for-developers-project-386`; Render прочитает `render.yaml` и создаст `call-calendar-386` на free-плане. Альтернатива: New → Web Service → Docker, free, health check `/health`.
-3. Render собирает `Dockerfile` сам, локальный Docker не нужен. Порт приходит в переменной `PORT`.
-4. После деплоя открыть публичную ссылку и пройти сценарий гостя и владельца.
-
-### MCP Render
-
-В `opencode.jsonc` уже есть remote MCP-сервер:
-
-```jsonc
-"mcp": {
-  "servers": {
-    "render": {
-      "type": "remote",
-      "url": "https://mcp.render.com/mcp"
-    }
-  }
-}
-```
-
-- В OpenCode: `/mcps` → `render` → войти в Render в браузере (OAuth).
+- Платформа: Railway Free — $5 кредита в месяц, без карты; сервис засыпает через 5–10 минут без исходящего трафика.
+- Проект: `amiable-kindness`, сервис `call-calendar-386`, регион `sfo`.
+- MCP: в `opencode.jsonc` есть `mcp.servers.railway` (`https://mcp.railway.com/mcp`). В OpenCode: `/mcps` → `railway` → вход в браузере (OAuth).
 - OAuth-токен хранится вне репозитория; в Git секретов нет.
-- Если OAuth недоступен, используйте API-ключ: `"oauth": false` и заголовок `"Authorization": "Bearer {env:RENDER_API_KEY}"`, а `RENDER_API_KEY` задайте в окружении. Ключ не коммитится; `.env*` в `.gitignore`.
-- Через MCP агент запускает деплой (`trigger_deploy`), читает `list_deploys` и `list_logs`, проверяет сервис.
+- Через MCP агент создаёт сервис, запускает деплой, читает логи и домены.
+
+### Render (альтернатива)
+
+`render.yaml` оставлен как альтернативный вариант для Render Free. В текущей сети `api.render.com` не проходит TLS-хендшейк, поэтому OAuth Render недоступен и фактический деплой выполнен на Railway.
 
 ### Данные
 
-Хранилище in-memory. Данные сбрасываются при каждом перезапуске контейнера: после деплоя, ручного рестарта и после засыпания free-сервиса (15 минут без запросов). Первый запрос после сна отвечает около минуты. Для учебного проекта это осознанное ограничение.
+Хранилище in-memory. Данные сбрасываются при каждом перезапуске контейнера: после деплоя, ручного рестарта и после засыпания Railway Free (5–10 минут без исходящего трафика). Первый запрос после сна отвечает дольше обычного. Для учебного проекта это осознанное ограничение.
 
 Проверка опубликованного приложения:
 
 ```bash
-node scripts/smoke-deployed.mjs https://<service>.onrender.com
+node scripts/smoke-deployed.mjs https://call-calendar-386-production-7d0d1526.up.railway.app
 ```
 
 ## Установка
@@ -273,7 +260,7 @@ mise run verify
 ```
 
 - `mise run check` — контракт, backend и frontend: сборка, форматирование, тесты с порогами покрытия, линт и сборка фронтенда. Браузер для него не нужен.
-- `mise run e2e` — браузерные сценарии Playwright в Chromium. Перед первым запуском поставьте браузер: `mise run e2e:install`. Playwright сам поднимает настоящий backend на `http://localhost:5000` и предпросмотр собранного фронтенда на `http://localhost:5173`, поэтому порты должны быть свободны. При падении остаются trace и HTML-отчёт в `frontend/test-results` и `frontend/playwright-report`; эти каталоги не коммитятся.
+- `mise run e2e` — браузерные сценарии Playwright в Chromium. Перед первым запуском поставьте браузер: `mise run e2e:install`. Playwright сам поднимает настоящий backend на `http://localhost:5000` и предпросмотр собранного фронтенда на `http://localhost:5173`, поэтому порты должны быть свободны. При падении остаются trace и HTML-отчёт в `frontend/test-results` и `frontend/playwright-report`; эти каталоги не коммитятся. Для прогона по опубликованному приложению задайте `PLAYWRIGHT_BASE_URL=https://...` — тогда локальные серверы не поднимаются, а сценарии идут по публичному адресу.
 - `mise run verify` — `check`, затем `e2e`: полный локальный прогон, включая браузерные сценарии.
 
 В CI два обязательных job: `check` (`mise run check`) и `e2e` (`mise run e2e`). Отдельный job `e2e` ставит Chromium с системными зависимостями и при падении выгружает отчёт артефактом. Дополнительный workflow `Docker` собирает образ и прогоняет smoke-сценарий в контейнере. Обязательность job задаётся настройкой branch protection в GitHub, а не кодом: без него job не блокирует мерж.
