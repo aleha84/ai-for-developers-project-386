@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/aleha84/ai-for-developers-project-386/compare/v0.2.0...v0.3.0) (2026-12-13)
+
+
+### Features
+
+* добавить структурное логирование запросов и бизнес-событий ([1311e1a](https://github.com/aleha84/ai-for-developers-project-386/commit/1311e1ad1e01747e15d464dcc707e087abfccdb9))
+
 ## [0.2.0](https://github.com/aleha84/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-13)
 
 
