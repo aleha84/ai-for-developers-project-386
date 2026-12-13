@@ -9,6 +9,7 @@
 - `mise install` — поставить зафиксированные .NET 10.0.404 и Node 26.14.0.
 - `mise run check` — полный локальный гейт: контракт, backend, frontend. Запускать перед завершением работы.
 - `mise run e2e` — браузерный E2E на Playwright; `mise run e2e:install` разово ставит Chromium. В `check` не входит, в CI — отдельный обязательный job.
+- `mise run verify` — `check` + `e2e`; полный прогон перед PR.
 - `mise run generate` — одной командой собрать TypeSpec и перегенерировать Orval SDK.
 - `mise run build` — собрать backend и frontend.
 - `mise run dev:backend` / `mise run dev:frontend` — dev-серверы на `http://localhost:5000` и `http://localhost:5173`.
@@ -28,7 +29,7 @@
 - `backend/` — .NET-решение, приложение и тесты; `CallCalendar.slnx` и `Directory.Build.props` внутри.
   - `backend/CallCalendar.Api/` — один web-проект, `RootNamespace=CallCalendar`; слои — папки и неймспейсы:
     - `Api/` — эндпоинты, DTO, Problem Details, middleware. Добавлять `Map*Endpoints`-extension-классы, `Program.cs` держать композиционным корнем.
-    - `Bll/` — бизнес-логика, валидация, `Result<T>`. Не должен знать про HTTP.
+    - `Bll/` — бизнес-логика, валидация, `Result<T>`. Не должен знать про HTTP. Чистые правила без состояния — `Bll/Rules/` (сетка, окно, ограничения), инварианты — в сервисах под статическим замком агрегата.
     - `Dal/` — потокобезопасные in-memory репозитории и модели. Без бизнес-правил.
     - Внутри слоя: `Models/` — модели и значения; `Abstractions/` — интерфейсы слоя; `Implementations/` — только классы, реализующие эти интерфейсы. Остальные классы группируются по виду, если таких классов ожидается больше одного (`Endpoints/`, `Mappings/`, `Validators/`, `Problems/`); одиночные — в корне слоя. Неймспейс повторяет папку, например `CallCalendar.Bll.Models`.
   - `backend/CallCalendar.Api.Tests/` — xUnit + `WebApplicationFactory`. `public partial class Program` нужен для тестов, не удалять.
