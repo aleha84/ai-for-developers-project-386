@@ -5,9 +5,13 @@ using CallCalendar.Bll.Rules;
 using CallCalendar.Dal.Abstractions;
 using CallCalendar.Texts;
 
+using Microsoft.Extensions.Logging;
+
 namespace CallCalendar.Bll.Implementations;
 
-internal sealed class MeetingTypeService(IMeetingTypeRepository repository) : IMeetingTypeService
+internal sealed partial class MeetingTypeService(
+    IMeetingTypeRepository repository,
+    ILogger<MeetingTypeService> logger) : IMeetingTypeService
 {
     private static readonly object WriteGate = new();
 
@@ -29,24 +33,58 @@ internal sealed class MeetingTypeService(IMeetingTypeRepository repository) : IM
         var messages = CollectValidationMessages(title, description, command.DurationMinutes);
         if (messages.Count > 0)
         {
-            return Result.Validation<MeetingType>(string.Join(" ", messages));
+            var validationResult = Result.Validation<MeetingType>(string.Join(" ", messages));
+            LogMeetingTypeRejected(
+                logger,
+                validationResult.ErrorCode ?? "internal_error",
+                title);
+            return validationResult;
         }
+
+        Result<MeetingType> result;
 
         lock (WriteGate)
         {
-            var titleTaken = repository.List().Any(record => string.Equals(
-                record.Title.Trim(),
-                title,
-                StringComparison.OrdinalIgnoreCase));
-
-            if (titleTaken)
-            {
-                return Result.Failure<MeetingType>("meeting_type_title_taken");
-            }
-
-            var record = repository.Add(title, description, command.DurationMinutes);
-            return Result.Ok(record.ToDomain());
+            result = CreateMeetingTypeCore(title, description, command.DurationMinutes);
         }
+
+        if (result.Success)
+        {
+            var meetingType = result.Payload;
+            LogMeetingTypeCreated(
+                logger,
+                meetingType.Id,
+                meetingType.Title,
+                meetingType.DurationMinutes);
+        }
+        else
+        {
+            LogMeetingTypeRejected(
+                logger,
+                result.ErrorCode ?? "internal_error",
+                title);
+        }
+
+        return result;
+    }
+
+    private Result<MeetingType> CreateMeetingTypeCore(
+        string title,
+        string? description,
+        int durationMinutes)
+    {
+        var titleTaken = repository.List().Any(record => string.Equals(
+            record.Title.Trim(),
+            title,
+            StringComparison.OrdinalIgnoreCase));
+
+        if (titleTaken)
+        {
+            return Result.Failure<MeetingType>("meeting_type_title_taken");
+        }
+
+        var record = repository.Add(title, description, durationMinutes);
+        return Result.Ok(record.ToDomain());
     }
 
     private static List<string> CollectValidationMessages(
@@ -83,4 +121,23 @@ internal sealed class MeetingTypeService(IMeetingTypeRepository repository) : IM
         var trimmed = description?.Trim();
         return string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
+
+    [LoggerMessage(
+        EventId = 2001,
+        Level = LogLevel.Information,
+        Message = "Meeting type created: {MeetingTypeId} title {Title} duration {DurationMinutes}")]
+    private static partial void LogMeetingTypeCreated(
+        ILogger logger,
+        Guid meetingTypeId,
+        string title,
+        int durationMinutes);
+
+    [LoggerMessage(
+        EventId = 2002,
+        Level = LogLevel.Information,
+        Message = "Meeting type rejected: {Reason} title {Title}")]
+    private static partial void LogMeetingTypeRejected(
+        ILogger logger,
+        string reason,
+        string title);
 }

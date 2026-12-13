@@ -23,6 +23,6 @@ tsp-output/
 .vscode/
 
 # Course materials
-Step6-*.md
+Step*-*.md
 input.txt
 Каркас приложения.md

@@ -3,6 +3,8 @@ using CallCalendar.Bll.Models;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace CallCalendar.Api.Problems;
 
@@ -29,6 +31,12 @@ public sealed class ProblemResult(ProblemDetails problem) : IResult
     {
         if (result.Exception is not null)
         {
+            var logger = context.RequestServices.GetRequiredService<ILogger<ProblemResult>>();
+            ProblemLog.UnexpectedBusinessResult(
+                logger,
+                result.Exception,
+                result.ErrorCode ?? "internal_error");
+
             return new ProblemResult(ProblemEnvelope.Create(context, "internal_error"));
         }
 

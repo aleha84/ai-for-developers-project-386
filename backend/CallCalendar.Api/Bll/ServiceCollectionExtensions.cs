@@ -14,6 +14,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddBll(this IServiceCollection services)
     {
         services.AddDal();
+        services.AddLogging();
         services.TryAddSingleton(TimeProvider.System);
         services.AddTransient<IMeetingTypeService, MeetingTypeService>();
         services.AddTransient<IBookingWindowService, BookingWindowService>();
