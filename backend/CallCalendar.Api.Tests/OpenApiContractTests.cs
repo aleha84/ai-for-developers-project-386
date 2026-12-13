@@ -4,11 +4,14 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+using CallCalendar.Bll.Abstractions;
 using CallCalendar.Dal.Abstractions;
 using CallCalendar.Dal.Models;
 
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using NSwag;
 
@@ -18,6 +21,7 @@ public sealed class OpenApiContractTests
 {
     private const string MeetingTypesPath = "/api/meeting-types";
     private const string AdminMeetingTypesPath = "/api/admin/meeting-types";
+    private const string BookingWindowPath = "/api/booking-window";
 
     [Fact]
     public async Task GetHealthMatchesOpenApiContract()
@@ -46,6 +50,32 @@ public sealed class OpenApiContractTests
         using var response = await client.GetAsync(MeetingTypesPath);
 
         await AssertMatchesContractAsync("get", MeetingTypesPath, "200", response);
+    }
+
+    [Fact]
+    public async Task GetBookingWindowMatchesOpenApiContract()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(BookingWindowPath);
+
+        await AssertMatchesContractAsync("get", BookingWindowPath, "200", response);
+    }
+
+    [Fact]
+    public async Task GetBookingWindowUnexpectedErrorMatchesOpenApiContract()
+    {
+        using var factory = new ThrowingBookingWindowServiceFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(BookingWindowPath);
+
+        await AssertMatchesContractAsync("get", BookingWindowPath, "500", response);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("internal_error", body.RootElement.GetProperty("code").GetString());
+        AssertMatchesTraceId(body.RootElement.GetProperty("traceId").GetString());
     }
 
     [Fact]
@@ -153,5 +183,25 @@ public sealed class OpenApiContractTests
             string.Join(Environment.NewLine, errors.Select(error => error.ToString())));
 
         return contractResponse;
+    }
+
+    private sealed class ThrowingBookingWindowServiceFactory : WebApplicationFactory<Program>
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IBookingWindowService>();
+                services.AddSingleton<IBookingWindowService, ThrowingBookingWindowService>();
+            });
+        }
+    }
+
+    private sealed class ThrowingBookingWindowService : IBookingWindowService
+    {
+        public IReadOnlyList<DateOnly> GetWindow()
+        {
+            throw new InvalidOperationException("boom");
+        }
     }
 }

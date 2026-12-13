@@ -37,6 +37,9 @@ model MeetingType {
   description?: string;
 }
 
+/** Booking window: 14 Moscow calendar days in ascending order, the first one is today. */
+model BookingWindow is plainDate[];
+
 /** Request body for creating a meeting type. */
 model CreateMeetingTypeRequest {
   /** Meeting type title, trimmed to 3-100 characters. */
@@ -133,6 +136,11 @@ model MeetingTypeCreatedResponse {
 @route("/api/meeting-types")
 @get
 op listMeetingTypes(): MeetingType[] | InternalErrorProblemDetails;
+
+/** Get the booking window: 14 Moscow calendar days, the first one is today. */
+@route("/api/booking-window")
+@get
+op getBookingWindow(): BookingWindow | InternalErrorProblemDetails;
 
 /** Create a meeting type. */
 @route("/api/admin/meeting-types")

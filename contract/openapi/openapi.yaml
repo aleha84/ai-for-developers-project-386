@@ -54,6 +54,24 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateMeetingTypeRequest'
+  /api/booking-window:
+    get:
+      operationId: getBookingWindow
+      description: 'Get the booking window: 14 Moscow calendar days, the first one is today.'
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingWindow'
+        '500':
+          description: An unexpected server error occurred.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorProblemDetails'
   /api/meeting-types:
     get:
       operationId: listMeetingTypes
@@ -88,6 +106,12 @@ paths:
                 $ref: '#/components/schemas/HealthResponse'
 components:
   schemas:
+    BookingWindow:
+      type: array
+      items:
+        type: string
+        format: date
+      description: 'Booking window: 14 Moscow calendar days in ascending order, the first one is today.'
     CreateMeetingTypeRequest:
       type: object
       required:
