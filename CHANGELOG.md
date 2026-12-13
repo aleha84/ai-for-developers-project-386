@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/aleha84/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-13)
+
+
+### Features
+
+* гостевая запись и кабинет владельца ([#19](https://github.com/aleha84/ai-for-developers-project-386/issues/19)) ([66c5672](https://github.com/aleha84/ai-for-developers-project-386/commit/66c5672e10f1df3c4509f338457c602fd55098b1))
+
 ## 0.1.0 (2026-12-12)
 
 
