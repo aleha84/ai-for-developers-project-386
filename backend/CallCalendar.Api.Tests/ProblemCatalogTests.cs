@@ -11,6 +11,8 @@ public sealed class ProblemCatalogTests
         { "validation_failed", StatusCodes.Status400BadRequest },
         { "meeting_type_not_found", StatusCodes.Status404NotFound },
         { "meeting_type_title_taken", StatusCodes.Status409Conflict },
+        { "meeting_type_deleted", StatusCodes.Status409Conflict },
+        { "slot_unavailable", StatusCodes.Status409Conflict },
         { "internal_error", StatusCodes.Status500InternalServerError },
     };
 

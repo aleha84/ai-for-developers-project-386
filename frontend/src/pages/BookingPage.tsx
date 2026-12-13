@@ -1,10 +1,19 @@
-import { useCallback, useEffect, useState } from 'react'
 import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
+import {
+  createBooking,
   getAvailability,
   getBookingWindow,
   listMeetingTypes,
   type AvailabilitySlot,
+  type BookingResponse,
   type MeetingType,
+  type createBookingResponse,
   type getAvailabilityResponse,
   type getBookingWindowResponse,
   type listMeetingTypesResponse,
@@ -13,6 +22,7 @@ import { GuestCalendar } from '../components/GuestCalendar'
 import {
   MOSCOW_TIME_ZONE,
   browserTimeZone,
+  formatDate,
   formatTimeRange,
 } from '../lib/time'
 
@@ -42,7 +52,27 @@ type SlotsSnapshot = {
   result: SlotsLoadResult
 }
 
+type FieldName = 'name' | 'email'
+
+type FieldErrors = Partial<Record<FieldName, string>>
+
 const SLOT_SKELETON_ITEMS = 6
+const MINIMUM_SUBMIT_MS = 500
+const MAX_NAME_LENGTH = 100
+const MAX_EMAIL_LENGTH = 200
+
+const FIELD_MESSAGES = {
+  name: 'Имя: от 2 до 100 символов.',
+  emailRequired: 'Email: обязательное поле.',
+  email: 'Email: некорректный адрес.',
+} as const
+
+const SLOT_UNAVAILABLE_MESSAGE = 'Слот больше недоступен'
+const MEETING_TYPE_DELETED_MESSAGE =
+  'Тип встречи больше не доступен. Выберите другой.'
+const FALLBACK_ERROR = 'Не удалось создать запись. Попробуйте ещё раз.'
+const NETWORK_ERROR =
+  'Не удалось связаться с сервером. Проверьте подключение и попробуйте ещё раз.'
 
 function formatDuration(minutes: number) {
   return `${minutes} минут`
@@ -119,6 +149,97 @@ function toSlotsState(
     : { status: 'error' }
 }
 
+function isEmailValid(email: string): boolean {
+  if ([...email].some((character) => character.trim() === '')) {
+    return false
+  }
+
+  const atIndex = email.indexOf('@')
+  if (atIndex <= 0 || atIndex !== email.lastIndexOf('@')) {
+    return false
+  }
+
+  const domain = email.slice(atIndex + 1)
+
+  return domain.length > 0 && domain.includes('.')
+}
+
+function validateFields(name: string, email: string): FieldErrors {
+  const errors: FieldErrors = {}
+  const trimmedName = name.trim()
+  const trimmedEmail = email.trim()
+
+  if (trimmedName.length < 2 || trimmedName.length > MAX_NAME_LENGTH) {
+    errors.name = FIELD_MESSAGES.name
+  }
+
+  if (trimmedEmail === '') {
+    errors.email = FIELD_MESSAGES.emailRequired
+  } else if (
+    trimmedEmail.length > MAX_EMAIL_LENGTH ||
+    !isEmailValid(trimmedEmail)
+  ) {
+    errors.email = FIELD_MESSAGES.email
+  }
+
+  return errors
+}
+
+function waitForMinimumSubmit(startedAt: number) {
+  const remaining = MINIMUM_SUBMIT_MS - (Date.now() - startedAt)
+
+  return remaining > 0
+    ? new Promise((resolve) => setTimeout(resolve, remaining))
+    : Promise.resolve()
+}
+
+function problemDetail(data: { detail?: string }) {
+  const detail = data.detail?.trim()
+
+  return detail ? detail : undefined
+}
+
+function bookingFieldErrors(response: createBookingResponse): {
+  fieldErrors: FieldErrors
+  generalMessages: string[]
+} {
+  if (
+    response.status !== 400 ||
+    !('errors' in response.data) ||
+    !response.data.errors
+  ) {
+    return { fieldErrors: {}, generalMessages: [] }
+  }
+
+  const fieldErrors: FieldErrors = {}
+  const generalMessages: string[] = []
+
+  for (const error of response.data.errors) {
+    if (error.field === 'name' || error.field === 'email') {
+      fieldErrors[error.field] = error.message
+    } else {
+      generalMessages.push(error.message)
+    }
+  }
+
+  return { fieldErrors, generalMessages }
+}
+
+function ConfirmationRow({
+  term,
+  children,
+}: {
+  term: string
+  children: ReactNode
+}) {
+  return (
+    <>
+      <dt>{term}</dt>
+      <dd>{children}</dd>
+    </>
+  )
+}
+
 export function BookingPage() {
   const [catalogState, setCatalogState] = useState<CatalogState>({
     status: 'loading',
@@ -136,6 +257,14 @@ export function BookingPage() {
     null,
   )
   const [availabilityNotice, setAvailabilityNotice] = useState<string | null>(
+    null,
+  )
+  const [guestName, setGuestName] = useState('')
+  const [guestEmail, setGuestEmail] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [bookingError, setBookingError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [confirmedBooking, setConfirmedBooking] = useState<BookingResponse | null>(
     null,
   )
 
@@ -276,12 +405,135 @@ export function BookingPage() {
 
   const selectMeetingType = useCallback((meetingTypeId: string) => {
     setAvailabilityNotice(null)
+    setBookingError(null)
     setSelectedTypeId(meetingTypeId)
   }, [])
+
+  const selectSlot = useCallback((slot: AvailabilitySlot) => {
+    setBookingError(null)
+    setSelectedSlot((currentSlot) =>
+      currentSlot?.start === slot.start ? null : slot,
+    )
+  }, [])
+
+  const changeName = useCallback((value: string) => {
+    setGuestName(value)
+    setFieldErrors((current) =>
+      current.name === undefined ? current : { ...current, name: undefined },
+    )
+  }, [])
+
+  const changeEmail = useCallback((value: string) => {
+    setGuestEmail(value)
+    setFieldErrors((current) =>
+      current.email === undefined ? current : { ...current, email: undefined },
+    )
+  }, [])
+
+  const bookAgain = useCallback(() => {
+    setConfirmedBooking(null)
+    setSelectedSlot(null)
+    setSlotsReloadKey((key) => key + 1)
+  }, [])
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (submitting || selectedSlot === null || selectedType === null) {
+      return
+    }
+
+    setBookingError(null)
+    const errors = validateFields(guestName, guestEmail)
+    setFieldErrors(errors)
+
+    if (Object.keys(errors).length > 0) {
+      return
+    }
+
+    const startedAt = Date.now()
+    setSubmitting(true)
+
+    try {
+      const response = await createBooking({
+        typeId: selectedType.id,
+        start: selectedSlot.start,
+        name: guestName.trim(),
+        email: guestEmail.trim(),
+      })
+
+      await waitForMinimumSubmit(startedAt)
+
+      if (response.status === 201) {
+        setGuestName('')
+        setGuestEmail('')
+        setFieldErrors({})
+        setSelectedSlot(null)
+        setConfirmedBooking(response.data)
+        setSlotsReloadKey((key) => key + 1)
+        return
+      }
+
+      if (response.status === 409) {
+        if (response.data.code === 'slot_unavailable') {
+          setBookingError(SLOT_UNAVAILABLE_MESSAGE)
+          setSelectedSlot(null)
+          setSlotsReloadKey((key) => key + 1)
+          return
+        }
+
+        setBookingError(null)
+        setAvailabilityNotice(MEETING_TYPE_DELETED_MESSAGE)
+        setSelectedTypeId(null)
+        setSelectedSlot(null)
+        setSlotsSnapshot(null)
+        setCatalogReloadKey((key) => key + 1)
+        return
+      }
+
+      if (response.status === 400) {
+        const { fieldErrors: nextFieldErrors, generalMessages } =
+          bookingFieldErrors(response)
+
+        setFieldErrors(nextFieldErrors)
+
+        if (generalMessages.length > 0) {
+          setBookingError(generalMessages.join(' '))
+        } else if (Object.keys(nextFieldErrors).length === 0) {
+          setBookingError(problemDetail(response.data) ?? FALLBACK_ERROR)
+        }
+
+        return
+      }
+
+      setBookingError(problemDetail(response.data) ?? FALLBACK_ERROR)
+    } catch {
+      await waitForMinimumSubmit(startedAt)
+      setBookingError(NETWORK_ERROR)
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   const guestTimeZone = browserTimeZone()
   const showsLocalTime = guestTimeZone !== MOSCOW_TIME_ZONE
   const hasWindow = windowState.status === 'ready' && selectedDate !== null
+  const confirmedTypeTitle =
+    confirmedBooking === null
+      ? null
+      : (catalogState.status === 'ready'
+          ? (catalogState.items.find(
+              (item) => item.id === confirmedBooking.meetingTypeId,
+            )?.title ?? 'Тип встречи недоступен')
+          : 'Тип встречи недоступен')
+  const confirmedMoscowDate =
+    confirmedBooking === null
+      ? null
+      : formatDate(confirmedBooking.start, MOSCOW_TIME_ZONE)
+  const confirmedLocalDate =
+    confirmedBooking === null
+      ? null
+      : formatDate(confirmedBooking.start, guestTimeZone)
 
   return (
     <main className="page">
@@ -411,6 +663,12 @@ export function BookingPage() {
                 >
                   <h2 id="slot-picker-heading">Свободные слоты</h2>
 
+                  {bookingError !== null && (
+                    <div className="form-error" role="alert">
+                      {bookingError}
+                    </div>
+                  )}
+
                   {slotsState.status === 'loading' && (
                     <div className="slot-skeleton" role="status">
                       <span className="visually-hidden">Загружаем слоты…</span>
@@ -467,9 +725,7 @@ export function BookingPage() {
                                 className={classNames.join(' ')}
                                 type="button"
                                 aria-pressed={isSelected}
-                                onClick={() =>
-                                  setSelectedSlot(isSelected ? null : slot)
-                                }
+                                onClick={() => selectSlot(slot)}
                               >
                                 <span className="slot__range">
                                   {formatTimeRange(
@@ -494,6 +750,130 @@ export function BookingPage() {
                         })}
                       </ul>
                     )}
+
+                  {slotsState.status === 'ready' &&
+                    slotsState.slots.length > 0 &&
+                    confirmedBooking === null && (
+                      <form
+                        className="booking-form"
+                        aria-labelledby="booking-form-heading"
+                        onSubmit={handleSubmit}
+                        noValidate
+                      >
+                        <h2 id="booking-form-heading">Ваши данные</h2>
+
+                        <div className="form-field">
+                          <label htmlFor="booking-name">Имя</label>
+                          <input
+                            id="booking-name"
+                            type="text"
+                            autoComplete="name"
+                            maxLength={MAX_NAME_LENGTH}
+                            value={guestName}
+                            disabled={submitting}
+                            aria-invalid={fieldErrors.name ? true : undefined}
+                            aria-describedby={
+                              fieldErrors.name ? 'booking-name-error' : undefined
+                            }
+                            onChange={(event) => changeName(event.target.value)}
+                          />
+                          {fieldErrors.name && (
+                            <p className="form-field__error" id="booking-name-error">
+                              {fieldErrors.name}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="form-field">
+                          <label htmlFor="booking-email">Email</label>
+                          <input
+                            id="booking-email"
+                            type="email"
+                            autoComplete="email"
+                            maxLength={MAX_EMAIL_LENGTH}
+                            value={guestEmail}
+                            disabled={submitting}
+                            aria-invalid={fieldErrors.email ? true : undefined}
+                            aria-describedby={
+                              fieldErrors.email
+                                ? 'booking-email-error'
+                                : undefined
+                            }
+                            onChange={(event) => changeEmail(event.target.value)}
+                          />
+                          {fieldErrors.email && (
+                            <p className="form-field__error" id="booking-email-error">
+                              {fieldErrors.email}
+                            </p>
+                          )}
+                        </div>
+
+                        <button
+                          className="button"
+                          type="submit"
+                          disabled={submitting || selectedSlot === null}
+                        >
+                          {submitting ? 'Записываемся…' : 'Записаться'}
+                        </button>
+                      </form>
+                    )}
+
+                  {confirmedBooking !== null && confirmedTypeTitle !== null && (
+                    <section
+                      className="booking-confirmation"
+                      aria-labelledby="booking-confirmation-heading"
+                    >
+                      <h2 id="booking-confirmation-heading">Вы записаны</h2>
+
+                      <dl className="booking-confirmation__details">
+                        <ConfirmationRow term="Тип встречи">
+                          {confirmedTypeTitle}
+                        </ConfirmationRow>
+                        <ConfirmationRow term="Дата и время">
+                          {confirmedMoscowDate}, по Москве{' '}
+                          {formatTimeRange(
+                            confirmedBooking.start,
+                            confirmedBooking.end,
+                            MOSCOW_TIME_ZONE,
+                          )}
+                          {showsLocalTime && (
+                            <span className="booking-confirmation__local-time">
+                              {' '}
+                              (по вашему времени
+                              {confirmedLocalDate === confirmedMoscowDate
+                                ? ''
+                                : ` ${confirmedLocalDate},`}{' '}
+                              {formatTimeRange(
+                                confirmedBooking.start,
+                                confirmedBooking.end,
+                                guestTimeZone,
+                              )}
+                              )
+                            </span>
+                          )}
+                        </ConfirmationRow>
+                        <ConfirmationRow term="Имя">
+                          {confirmedBooking.name}
+                        </ConfirmationRow>
+                        <ConfirmationRow term="Email">
+                          {confirmedBooking.email}
+                        </ConfirmationRow>
+                      </dl>
+
+                      <div className="booking-confirmation__actions">
+                        <button
+                          className="button"
+                          type="button"
+                          onClick={bookAgain}
+                        >
+                          Записаться ещё
+                        </button>
+                        <a className="button button--ghost" href="/">
+                          На главную
+                        </a>
+                      </div>
+                    </section>
+                  )}
                 </section>
               )}
             </section>

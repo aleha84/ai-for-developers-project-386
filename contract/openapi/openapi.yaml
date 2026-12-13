@@ -118,6 +118,58 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/InternalErrorProblemDetails'
+  /api/bookings:
+    post:
+      operationId: createBooking
+      description: Create a booking for the selected meeting type and slot.
+      parameters: []
+      responses:
+        '201':
+          description: Response returned after a booking is created.
+          headers:
+            location:
+              required: true
+              description: Relative location of the booking collection.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+        '400':
+          description: Validation failed for one or more request fields.
+          content:
+            application/problem+json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/ValidationProblemDetails'
+                  - $ref: '#/components/schemas/InvalidRequestProblemDetails'
+        '409':
+          description: The selected meeting type was deleted while the guest was choosing.
+          content:
+            application/problem+json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/MeetingTypeDeletedProblemDetails'
+                  - $ref: '#/components/schemas/SlotUnavailableProblemDetails'
+        '415':
+          description: The request content type is not supported.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedMediaTypeProblemDetails'
+        '500':
+          description: An unexpected server error occurred.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
   /api/meeting-types:
     get:
       operationId: listMeetingTypes
@@ -167,12 +219,68 @@ components:
           format: date-time
           description: Slot end moment in UTC.
       description: A free slot of the selected meeting type.
+    BookingResponse:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - start
+        - end
+        - name
+        - email
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Server-assigned identifier.
+        meetingTypeId:
+          type: string
+          format: uuid
+          description: Selected meeting type identifier.
+        start:
+          type: string
+          format: date-time
+          description: Booking start moment in UTC.
+        end:
+          type: string
+          format: date-time
+          description: Booking end moment in UTC, computed from the current meeting type duration.
+        name:
+          type: string
+          description: Guest name.
+        email:
+          type: string
+          description: Guest email.
+      description: A booking created by a guest.
     BookingWindow:
       type: array
       items:
         type: string
         format: date
       description: 'Booking window: 14 Moscow calendar days in ascending order, the first one is today.'
+    CreateBookingRequest:
+      type: object
+      required:
+        - typeId
+        - start
+        - name
+        - email
+      properties:
+        typeId:
+          type: string
+          format: uuid
+          description: Selected meeting type identifier.
+        start:
+          type: string
+          format: date-time
+          description: Booking start moment with an explicit offset.
+        name:
+          type: string
+          description: Guest name, trimmed to 2-100 characters.
+        email:
+          type: string
+          description: Guest email, trimmed to at most 200 characters.
+      description: Request body for creating a booking.
     CreateMeetingTypeRequest:
       type: object
       required:
@@ -241,6 +349,11 @@ components:
           type: string
           description: Optional meeting type description.
       description: A meeting type offered to guests.
+    MeetingTypeDeletedProblemDetails:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: The selected meeting type was deleted while the guest was choosing.
     MeetingTypeNotFoundProblemDetails:
       type: object
       allOf:
@@ -297,6 +410,11 @@ components:
           type: string
           description: Human-readable message.
       description: A single validation error.
+    SlotUnavailableProblemDetails:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: The selected slot is no longer available.
     UnsupportedMediaTypeProblemDetails:
       type: object
       allOf:

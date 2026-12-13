@@ -34,6 +34,11 @@ public static class ProblemEnvelope
         {
             problem.Extensions["errors"] = errors;
         }
+        else if (string.Equals(code, "validation_failed", StringComparison.Ordinal))
+        {
+            // BLL-level validation carries only a detail, but the contract declares the array.
+            problem.Extensions["errors"] = Array.Empty<ProblemErrorResponse>();
+        }
 
         return problem;
     }

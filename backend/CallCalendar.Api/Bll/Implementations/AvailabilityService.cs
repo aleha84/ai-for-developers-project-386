@@ -1,4 +1,5 @@
 using CallCalendar.Bll.Abstractions;
+using CallCalendar.Bll.Mappings;
 using CallCalendar.Bll.Models;
 using CallCalendar.Dal.Abstractions;
 
@@ -6,12 +7,14 @@ namespace CallCalendar.Bll.Implementations;
 
 internal sealed class AvailabilityService(
     TimeProvider timeProvider,
-    IMeetingTypeRepository repository) : IAvailabilityService
+    IMeetingTypeRepository meetingTypeRepository,
+    IBookingRepository bookingRepository) : IAvailabilityService
 {
     public Result<IReadOnlyList<AvailabilitySlot>> GetAvailability(AvailabilityQuery query)
     {
         var now = timeProvider.GetUtcNow();
-        var meetingType = repository.List()
+        var meetingTypes = meetingTypeRepository.List();
+        var meetingType = meetingTypes
             .FirstOrDefault(record => record.Id == query.MeetingTypeId);
 
         if (meetingType is not { IsActive: true })
@@ -21,10 +24,11 @@ internal sealed class AvailabilityService(
                 "Тип встречи не найден или больше не доступен.");
         }
 
+        var busyIntervals = bookingRepository.List().ToBusyIntervals(meetingTypes);
         var starts = AvailabilityRules.GetStarts(
             query.Date,
             meetingType.DurationMinutes,
-            [],
+            busyIntervals,
             now);
 
         var slots = starts
