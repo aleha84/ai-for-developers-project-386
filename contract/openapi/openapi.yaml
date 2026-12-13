@@ -54,6 +54,52 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateMeetingTypeRequest'
+  /api/availability:
+    get:
+      operationId: getAvailability
+      description: Get free slots of one Moscow calendar day for the selected meeting type.
+      parameters:
+        - name: meetingTypeId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+          explode: false
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AvailabilitySlot'
+        '400':
+          description: Validation failed for one or more request fields.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationProblemDetails'
+        '404':
+          description: The requested meeting type does not exist or is not active.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeNotFoundProblemDetails'
+        '500':
+          description: An unexpected server error occurred.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorProblemDetails'
   /api/booking-window:
     get:
       operationId: getBookingWindow
@@ -106,6 +152,21 @@ paths:
                 $ref: '#/components/schemas/HealthResponse'
 components:
   schemas:
+    AvailabilitySlot:
+      type: object
+      required:
+        - start
+        - end
+      properties:
+        start:
+          type: string
+          format: date-time
+          description: Slot start moment in UTC.
+        end:
+          type: string
+          format: date-time
+          description: Slot end moment in UTC.
+      description: A free slot of the selected meeting type.
     BookingWindow:
       type: array
       items:
@@ -180,6 +241,11 @@ components:
           type: string
           description: Optional meeting type description.
       description: A meeting type offered to guests.
+    MeetingTypeNotFoundProblemDetails:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: The requested meeting type does not exist or is not active.
     MeetingTypeTitleTakenProblemDetails:
       type: object
       allOf:

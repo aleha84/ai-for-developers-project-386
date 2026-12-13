@@ -40,6 +40,15 @@ model MeetingType {
 /** Booking window: 14 Moscow calendar days in ascending order, the first one is today. */
 model BookingWindow is plainDate[];
 
+/** A free slot of the selected meeting type. */
+model AvailabilitySlot {
+  /** Slot start moment in UTC. */
+  start: utcDateTime;
+
+  /** Slot end moment in UTC. */
+  end: utcDateTime;
+}
+
 /** Request body for creating a meeting type. */
 model CreateMeetingTypeRequest {
   /** Meeting type title, trimmed to 3-100 characters. */
@@ -108,6 +117,12 @@ model MeetingTypeTitleTakenProblemDetails extends ProblemDetails {
   @statusCode _: 409;
 }
 
+/** The requested meeting type does not exist or is not active. */
+@error
+model MeetingTypeNotFoundProblemDetails extends ProblemDetails {
+  @statusCode _: 404;
+}
+
 /** The request content type is not supported. */
 @error
 model UnsupportedMediaTypeProblemDetails extends ProblemDetails {
@@ -141,6 +156,14 @@ op listMeetingTypes(): MeetingType[] | InternalErrorProblemDetails;
 @route("/api/booking-window")
 @get
 op getBookingWindow(): BookingWindow | InternalErrorProblemDetails;
+
+/** Get free slots of one Moscow calendar day for the selected meeting type. */
+@route("/api/availability")
+@get
+op getAvailability(
+  @format("uuid") @query meetingTypeId: string,
+  @query date: plainDate,
+): AvailabilitySlot[] | ValidationProblemDetails | MeetingTypeNotFoundProblemDetails | InternalErrorProblemDetails;
 
 /** Create a meeting type. */
 @route("/api/admin/meeting-types")

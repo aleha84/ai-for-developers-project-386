@@ -13,6 +13,8 @@ public static class FieldLabels
             nameof(MeetingType.Title) => "Название",
             nameof(MeetingType.Description) => "Описание",
             nameof(MeetingType.DurationMinutes) => "Длительность",
+            nameof(AvailabilityQuery.MeetingTypeId) => "Тип встречи",
+            nameof(AvailabilityQuery.Date) => "Дата",
             _ => key,
         };
     }

@@ -19,6 +19,15 @@ public sealed class OpenApiContractTests
     private const string MeetingTypesPath = "/api/meeting-types";
     private const string AdminMeetingTypesPath = "/api/admin/meeting-types";
     private const string BookingWindowPath = "/api/booking-window";
+    private const string AvailabilityPath = "/api/availability";
+    private static readonly DateTimeOffset AvailabilityClock = new(
+        2026,
+        12,
+        13,
+        0,
+        0,
+        0,
+        TimeSpan.Zero);
 
     [Fact]
     public async Task GetHealthMatchesOpenApiContract()
@@ -72,6 +81,61 @@ public sealed class OpenApiContractTests
 
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal("internal_error", body.RootElement.GetProperty("code").GetString());
+        AssertMatchesTraceId(body.RootElement.GetProperty("traceId").GetString());
+    }
+
+    [Fact]
+    public async Task GetAvailabilityMatchesOpenApiContract()
+    {
+        using var factory = new FixedTimeFactory(AvailabilityClock);
+        var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
+        var record = new MeetingTypeRecord(
+            Guid.NewGuid(),
+            "Консультация",
+            null,
+            30,
+            true);
+        repository.TryAdd(record);
+
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync(
+            $"{AvailabilityPath}?meetingTypeId={record.Id}&date=2026-12-14");
+
+        await AssertMatchesContractAsync("get", AvailabilityPath, "200", response);
+    }
+
+    [Fact]
+    public async Task GetAvailabilityValidationErrorMatchesOpenApiContract()
+    {
+        using var factory = new FixedTimeFactory(AvailabilityClock);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(
+            $"{AvailabilityPath}?meetingTypeId={Guid.NewGuid()}&date=2026-12-32");
+
+        await AssertMatchesContractAsync("get", AvailabilityPath, "400", response);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("validation_failed", body.RootElement.GetProperty("code").GetString());
+        AssertMatchesTraceId(body.RootElement.GetProperty("traceId").GetString());
+        Assert.NotEmpty(body.RootElement.GetProperty("errors").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task GetAvailabilityNotFoundMatchesOpenApiContract()
+    {
+        using var factory = new FixedTimeFactory(AvailabilityClock);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(
+            $"{AvailabilityPath}?meetingTypeId={Guid.NewGuid()}&date=2026-12-14");
+
+        await AssertMatchesContractAsync("get", AvailabilityPath, "404", response);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(
+            "meeting_type_not_found",
+            body.RootElement.GetProperty("code").GetString());
         AssertMatchesTraceId(body.RootElement.GetProperty("traceId").GetString());
     }
 

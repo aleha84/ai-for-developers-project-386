@@ -5,6 +5,16 @@
  * OpenAPI spec version: 0.1.0
  */
 /**
+ * A free slot of the selected meeting type.
+ */
+export interface AvailabilitySlot {
+  /** Slot start moment in UTC. */
+  start: string;
+  /** Slot end moment in UTC. */
+  end: string;
+}
+
+/**
  * Booking window: 14 Moscow calendar days in ascending order, the first one is today.
  */
 export type BookingWindow = string[];
@@ -102,6 +112,11 @@ export interface MeetingType {
 }
 
 /**
+ * The requested meeting type does not exist or is not active.
+ */
+export type MeetingTypeNotFoundProblemDetails = ProblemDetails;
+
+/**
  * A meeting type with the same title already exists.
  */
 export type MeetingTypeTitleTakenProblemDetails = ProblemDetails;
@@ -127,6 +142,11 @@ export type UnsupportedMediaTypeProblemDetails = ProblemDetails;
 export type ValidationProblemDetails = ProblemDetails & {
   /** Field-level validation errors. */
   errors: ProblemError[];
+};
+
+export type GetAvailabilityParams = {
+  meetingTypeId: string;
+  date: string;
 };
 
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
@@ -210,6 +230,73 @@ export const createMeetingType = async (createMeetingTypeRequest: CreateMeetingT
 
   const data: createMeetingTypeResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as createMeetingTypeResponse
+}
+
+
+
+export type getAvailabilityResponse200 = {
+  data: AvailabilitySlot[]
+  status: 200
+}
+
+export type getAvailabilityResponse400 = {
+  data: ValidationProblemDetails
+  status: 400
+}
+
+export type getAvailabilityResponse404 = {
+  data: MeetingTypeNotFoundProblemDetails
+  status: 404
+}
+
+export type getAvailabilityResponse500 = {
+  data: InternalErrorProblemDetails
+  status: 500
+}
+
+export type getAvailabilityResponseSuccess = (getAvailabilityResponse200) & {
+  headers: Headers;
+};
+export type getAvailabilityResponseError = (getAvailabilityResponse400 | getAvailabilityResponse404 | getAvailabilityResponse500) & {
+  headers: Headers;
+};
+
+export type getAvailabilityResponse = (getAvailabilityResponseSuccess | getAvailabilityResponseError)
+
+export const getGetAvailabilityUrl = (params: GetAvailabilityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/availability?${stringifiedParams}` : `/api/availability`
+}
+
+/**
+ * Get free slots of one Moscow calendar day for the selected meeting type.
+ */
+export const getAvailability = async (params: GetAvailabilityParams, options?: RequestInit): Promise<getAvailabilityResponse> => {
+
+  const res = await fetch(getGetAvailabilityUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAvailabilityResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getAvailabilityResponse
 }
 
 
