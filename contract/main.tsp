@@ -241,3 +241,8 @@ op createBooking(
 op createMeetingType(
   @body request: CreateMeetingTypeRequest,
 ): MeetingTypeCreatedResponse | ValidationProblemDetails | InvalidRequestProblemDetails | MeetingTypeTitleTakenProblemDetails | UnsupportedMediaTypeProblemDetails | InternalErrorProblemDetails;
+
+/** List all owner bookings sorted by start moment ascending. */
+@route("/api/admin/bookings")
+@get
+op listAdminBookings(): BookingResponse[] | InternalErrorProblemDetails;

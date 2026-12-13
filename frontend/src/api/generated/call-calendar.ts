@@ -217,6 +217,56 @@ const jsonRequestOptions = <Method extends string>(method: Method, body: unknown
   body: JSON.stringify(body),
 });
 
+export type listAdminBookingsResponse200 = {
+  data: BookingResponse[]
+  status: 200
+}
+
+export type listAdminBookingsResponse500 = {
+  data: InternalErrorProblemDetails
+  status: 500
+}
+
+export type listAdminBookingsResponseSuccess = (listAdminBookingsResponse200) & {
+  headers: Headers;
+};
+export type listAdminBookingsResponseError = (listAdminBookingsResponse500) & {
+  headers: Headers;
+};
+
+export type listAdminBookingsResponse = (listAdminBookingsResponseSuccess | listAdminBookingsResponseError)
+
+export const getListAdminBookingsUrl = () => {
+
+
+
+
+  return `/api/admin/bookings`
+}
+
+/**
+ * List all owner bookings sorted by start moment ascending.
+ */
+export const listAdminBookings = async ( options?: RequestInit): Promise<listAdminBookingsResponse> => {
+
+  const res = await fetch(getListAdminBookingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAdminBookingsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listAdminBookingsResponse
+}
+
+
+
 export type createMeetingTypeResponse201 = {
   data: MeetingType
   status: 201
