@@ -16,7 +16,7 @@
 - **Контракт:** TypeSpec → OpenAPI 3.x.
 - **Frontend:** React + Vite + TypeScript.
 - **Клиент:** Orval — генерация TypeScript SDK и типов из OpenAPI.
-- **Тесты:** xUnit, `WebApplicationFactory`, coverlet; Vitest + React Testing Library на фронтенде.
+- **Тесты:** xUnit, `WebApplicationFactory`, coverlet; Vitest + React Testing Library на фронтенде; Playwright для браузерных сценариев.
 - **Инфраструктура:** Docker, GitHub Actions.
 - **Окружение:** mise — версии .NET/Node и задачи (`mise run check`, `mise run dev:backend`, `mise run dev:frontend`).
 
@@ -160,7 +160,7 @@
 - Контрактные тесты: успешный ответ на каждый эндпоинт плюс по одному представителю `400/404/409` на семейство и общая проверка ProblemDetails; ответы валидируются по сгенерированному OpenAPI, медиатип берётся из контракта.
 - `500` проверяется через throwing-endpoint, подключённый только в тестовом `WebApplicationFactory`; в приложении тестовых хуков нет.
 - Frontend: Vitest + React Testing Library; клиент мокается через `vi.mock`, проверяются loading / success / empty / error, формы и классификация времени на фиксированных часах; тесты входят в `mise run check`, числового порога покрытия нет.
-- E2E: Playwright, только Chromium, два сценария — гость создаёт запись, владелец создаёт тип и видит запись. Отдельная задача `mise run e2e` и отдельный job CI; в `mise run check` не входит.
+- E2E: Playwright, только Chromium, два сценария — гость проходит путь от выбора типа до подтверждения записи, владелец создаёт тип в кабинете и видит созданную запись. Проверка идёт против настоящего backend и предпросмотра собранного фронтенда; оба сервера поднимает сам Playwright. Отдельная задача `mise run e2e` и отдельный обязательный job CI; в `mise run check` не входит.
 - CI падает при падении тестов, E2E или покрытия ниже порога.
 
 ## Docker
@@ -181,6 +181,8 @@ cd ai-for-developers-project-386
 mise install
 mise run install
 mise run hooks:install
+# один раз: Chromium для браузерных сценариев
+mise run e2e:install
 ```
 
 Локальный запуск:
@@ -190,7 +192,7 @@ mise run dev:backend
 mise run dev:frontend
 ```
 
-Backend — `http://localhost:5000`, frontend — `http://localhost:5173`. Vite проксирует `/api` и `/health` на backend.
+Backend — `http://localhost:5000`, frontend — `http://localhost:5173`. Vite проксирует `/api` и `/health` на backend; `vite preview` собранного фронтенда проксирует те же пути.
 
 Windows: двойной клик по `start-dev.cmd` — поднимет оба сервера в отдельных окнах и откроет браузер.
 
@@ -199,9 +201,14 @@ Windows: двойной клик по `start-dev.cmd` — поднимет об�
 ```bash
 mise run check
 mise run e2e
+mise run verify
 ```
 
-`mise run check` — контракт, backend и frontend. `mise run e2e` гоняет браузерный сценарий; перед первым запуском поставьте Chromium командой `mise run e2e:install`.
+- `mise run check` — контракт, backend и frontend: сборка, форматирование, тесты с порогами покрытия, линт и сборка фронтенда. Браузер для него не нужен.
+- `mise run e2e` — браузерные сценарии Playwright в Chromium. Перед первым запуском поставьте браузер: `mise run e2e:install`. Playwright сам поднимает настоящий backend на `http://localhost:5000` и предпросмотр собранного фронтенда на `http://localhost:5173`, поэтому порты должны быть свободны. При падении остаются trace и HTML-отчёт в `frontend/test-results` и `frontend/playwright-report`; эти каталоги не коммитятся.
+- `mise run verify` — `check`, затем `e2e`: полный локальный прогон, включая браузерные сценарии.
+
+В CI два обязательных job: `check` (`mise run check`) и `e2e` (`mise run e2e`). Отдельный job `e2e` ставит Chromium с системными зависимостями и при падении выгружает отчёт артефактом. Обязательность job задаётся настройкой branch protection в GitHub, а не кодом: без него job не блокирует мерж.
 
 Альтернатива без mise:
 
@@ -209,6 +216,7 @@ mise run e2e
 dotnet run --project backend/CallCalendar.Api
 npm ci --prefix frontend
 npm run dev --prefix frontend
+npm --prefix frontend run e2e
 ```
 
 Docker:
