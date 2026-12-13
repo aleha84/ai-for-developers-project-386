@@ -8,10 +8,6 @@ public interface IMeetingTypeRepository
     /// <summary>Returns an immutable snapshot of all stored meeting types.</summary>
     IReadOnlyList<MeetingTypeRecord> List();
 
-    /// <summary>
-    /// Atomically adds a meeting type if no meeting type with the same
-    /// case-insensitive trimmed title exists.
-    /// </summary>
-    /// <returns><see langword="true"/> when the meeting type was added.</returns>
-    bool TryAdd(MeetingTypeRecord record);
+    /// <summary>Stores a meeting type and returns the stored record with its assigned identifier.</summary>
+    MeetingTypeRecord Add(string title, string? description, int durationMinutes, bool isActive = true);
 }

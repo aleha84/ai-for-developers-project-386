@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 
 using CallCalendar.Dal.Abstractions;
-using CallCalendar.Dal.Models;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -423,13 +422,7 @@ public sealed class BookingApiTests
         bool isActive = true)
     {
         var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
-        var record = new MeetingTypeRecord(
-            Guid.NewGuid(),
-            title,
-            null,
-            durationMinutes,
-            isActive);
-        repository.TryAdd(record);
+        var record = repository.Add(title, null, durationMinutes, isActive);
         return record.Id;
     }
 

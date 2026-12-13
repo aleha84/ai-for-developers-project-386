@@ -3,7 +3,6 @@ using System.Net;
 using System.Text.Json;
 
 using CallCalendar.Dal.Abstractions;
-using CallCalendar.Dal.Models;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -311,13 +310,7 @@ public sealed class AvailabilityApiTests
         bool isActive = true)
     {
         var repository = factory.Services.GetRequiredService<IMeetingTypeRepository>();
-        var record = new MeetingTypeRecord(
-            Guid.NewGuid(),
-            title,
-            null,
-            durationMinutes,
-            isActive);
-        repository.TryAdd(record);
+        var record = repository.Add(title, null, durationMinutes, isActive);
         return record.Id;
     }
 
@@ -327,12 +320,11 @@ public sealed class AvailabilityApiTests
         string start)
     {
         var repository = factory.Services.GetRequiredService<IBookingRepository>();
-        repository.Add(new BookingRecord(
-            Guid.NewGuid(),
+        repository.Add(
             meetingTypeId,
             ParseMoment(start),
             "Гость",
-            "guest@example.com"));
+            "guest@example.com");
     }
 
     private static DateTimeOffset ParseMoment(string moment)
