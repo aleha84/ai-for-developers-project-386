@@ -65,12 +65,13 @@ public sealed class MeetingTypeApiTests
     {
         using var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient();
+        var clientProvidedId = Guid.NewGuid();
 
         using var response = await client.PostAsJsonAsync(
             AdminMeetingTypesPath,
             new
             {
-                id = Guid.NewGuid(),
+                id = clientProvidedId,
                 title = "  Консультация  ",
                 description = "  Разберём задачу  ",
                 durationMinutes = 45,
@@ -84,7 +85,7 @@ public sealed class MeetingTypeApiTests
 
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.True(Guid.TryParse(body.RootElement.GetProperty("id").GetString(), out var createdId));
-        Assert.NotEqual(Guid.Empty, createdId);
+        Assert.NotEqual(clientProvidedId, createdId);
         Assert.Equal("Консультация", body.RootElement.GetProperty("title").GetString());
         Assert.Equal("Разберём задачу", body.RootElement.GetProperty("description").GetString());
         Assert.Equal(45, body.RootElement.GetProperty("durationMinutes").GetInt32());
