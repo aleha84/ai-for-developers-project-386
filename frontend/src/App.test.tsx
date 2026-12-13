@@ -8,6 +8,7 @@ import App from './App'
 vi.mock('./api/generated/call-calendar', () => ({
   getHealth: vi.fn(),
   listMeetingTypes: vi.fn(),
+  createMeetingType: vi.fn(),
 }))
 
 const mockedGetHealth = vi.mocked(getHealth)
@@ -124,6 +125,64 @@ describe('страница 404', () => {
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Календарь звонков' }),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('общая шапка', () => {
+  it.each(['/', '/admin', '/unknown'])(
+    'есть на странице %s и ведёт на главную и в кабинет',
+    (path) => {
+      renderApp(path)
+
+      expect(
+        screen.getByRole('link', { name: 'Календарь звонков' }),
+      ).toHaveAttribute('href', '/')
+      expect(
+        screen.getByRole('link', { name: 'Кабинет владельца' }),
+      ).toHaveAttribute('href', '/admin')
+    },
+  )
+
+  it('отмечает ссылку кабинета активной на /admin', async () => {
+    renderApp('/admin')
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Кабинет владельца' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Кабинет владельца' }),
+    ).toHaveAttribute('aria-current', 'page')
+    expect(
+      screen.getByRole('link', { name: 'Календарь звонков' }),
+    ).not.toHaveAttribute('aria-current')
+  })
+
+  it('ведёт из кабинета на главную по бренду', async () => {
+    const user = userEvent.setup()
+    renderApp('/admin')
+
+    await user.click(screen.getByRole('link', { name: 'Календарь звонков' }))
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Календарь звонков' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Кабинет владельца' }),
+    ).not.toHaveAttribute('aria-current')
+  })
+
+  it('открывает кабинет владельца по ссылке', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(screen.getByRole('link', { name: 'Кабинет владельца' }))
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Кабинет владельца' }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Типы встреч' }),
     ).toBeInTheDocument()
   })
 })

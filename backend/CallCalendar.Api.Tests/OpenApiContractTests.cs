@@ -114,6 +114,57 @@ public sealed class OpenApiContractTests
         AssertMatchesTraceId(body.RootElement.GetProperty("traceId").GetString());
     }
 
+    [Fact]
+    public async Task CreateMeetingTypeInvalidRequestBodyMatchesOpenApiContract()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        using var content = new StringContent("{ not json", System.Text.Encoding.UTF8, "application/json");
+
+        using var response = await client.PostAsync(AdminMeetingTypesPath, content);
+
+        await AssertMatchesContractAsync("post", AdminMeetingTypesPath, "400", response);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("invalid_request", body.RootElement.GetProperty("code").GetString());
+        AssertMatchesTraceId(body.RootElement.GetProperty("traceId").GetString());
+    }
+
+    [Fact]
+    public async Task CreateMeetingTypeUnsupportedMediaTypeMatchesOpenApiContract()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        using var content = new StringContent("title=test", System.Text.Encoding.UTF8, "text/plain");
+
+        using var response = await client.PostAsync(AdminMeetingTypesPath, content);
+
+        await AssertMatchesContractAsync("post", AdminMeetingTypesPath, "415", response);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(
+            "unsupported_media_type",
+            body.RootElement.GetProperty("code").GetString());
+        AssertMatchesTraceId(body.RootElement.GetProperty("traceId").GetString());
+    }
+
+    [Fact]
+    public async Task CreateMeetingTypeUnexpectedErrorMatchesOpenApiContract()
+    {
+        using var factory = new ThrowingMeetingTypeServiceFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            AdminMeetingTypesPath,
+            new { title = "Консультация", durationMinutes = 30 });
+
+        await AssertMatchesContractAsync("post", AdminMeetingTypesPath, "500", response);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("internal_error", body.RootElement.GetProperty("code").GetString());
+        AssertMatchesTraceId(body.RootElement.GetProperty("traceId").GetString());
+    }
+
     private static void AssertMatchesTraceId(string? traceId)
     {
         Assert.NotNull(traceId);
